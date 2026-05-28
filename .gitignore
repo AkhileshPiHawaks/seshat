@@ -1,21 +1,44 @@
-# Compiled Object files
-*.slo
-*.lo
+# Build directories
+build/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.cmake
+
+# Compiled files
 *.o
 *.obj
-
-# Compiled Dynamic libraries
+*.a
+*.lib
 *.so
 *.dylib
 *.dll
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
 *.exe
-*.out
-*.app
+
+# Output files
+seshat
+seshat.exe
+*.inkml
+*.pgm
+*.dot
+
+# IDE files
+.vscode/
+.idea/
+*.vcxproj*
+*.sln
+*.code-workspace
+CMakeUserPresets.json
+
+# OS files
+.DS_Store
+Thumbs.db
+*~
+#*#
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
