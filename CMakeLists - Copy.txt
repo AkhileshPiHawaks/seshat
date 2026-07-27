@@ -1,0 +1,59 @@
+cmake_minimum_required(VERSION 3.21)
+project(seshat LANGUAGES CXX)
+
+# Suppress FindBoost CMP0167 policy warning for newer CMake versions
+if(POLICY CMP0167)
+    cmake_policy(SET CMP0167 NEW)
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(SOURCES
+    symfeatures.cc featureson.cc online.cc
+    sample.cc stroke.cc
+    seshat.cc meparser.cc gparser.cc grammar.cc production.cc symrec.cc
+    duration.cc segmentation.cc sparel.cc gmm.cc
+    tablecyk.cc cellcyk.cc hypothesis.cc logspace.cc
+    rnnlib4seshat/Random.cpp rnnlib4seshat/DataExporter.cpp
+    rnnlib4seshat/WeightContainer.cpp rnnlib4seshat/ClassificationLayer.cpp
+    rnnlib4seshat/Layer.cpp rnnlib4seshat/Mdrnn.cpp
+    rnnlib4seshat/Optimiser.cpp
+    getopt.cpp   # <-- add this so MSVC builds with your shim
+)
+
+# Build as a static library
+add_library(seshat STATIC ${SOURCES})
+
+# Find Dependencies
+find_package(XercesC REQUIRED)
+find_package(Boost REQUIRED COMPONENTS unit_test_framework)
+
+# Include Directories
+target_include_directories(seshat PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/rnnlib4seshat
+)
+
+# Link Libraries
+target_link_libraries(seshat PRIVATE 
+    XercesC::XercesC
+    Boost::unit_test_framework
+)
+add_compile_definitions(_HAS_STD_BYTE=0)
+
+# Target-Specific Compile Options and Definitions
+if (MSVC)
+    target_compile_options(seshat PRIVATE /W3)
+    target_compile_options(seshat PUBLIC $<$<CONFIG:Debug>:/Od> $<$<CONFIG:Release>:/O2>)
+    
+    target_compile_definitions(seshat PRIVATE 
+        NOMINMAX 
+        _CRT_SECURE_NO_WARNINGS
+        BOOST_TIMER_ENABLE_DEPRECATED
+		NO_STD_BYTE
+    )
+else()
+    target_compile_options(seshat PRIVATE -O3 -Wno-unused-result)
+    target_compile_definitions(seshat PRIVATE BOOST_TIMER_ENABLE_DEPRECATED)
+endif()

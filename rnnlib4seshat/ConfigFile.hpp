@@ -1,20 +1,3 @@
-/*Copyright 2009,2010 Alex Graves
-
-This file is part of RNNLIB.
-
-RNNLIB is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-RNNLIB is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
-
 #ifndef _INCLUDED_ConfigFile_h
 #define _INCLUDED_ConfigFile_h
 
@@ -110,8 +93,10 @@ struct ConfigFile {
     Vector<Vector<T> > array;
     MSSCI it = params.find(name);
     if (it != params.end()) {
-      LOOP(const string& row, split<string>(it->second, delim1)) {
-        array += split_with_repeat<T>(row, delim2);
+      // FIX: Replaced LOOP macro with standard range-based for
+      for (const string& row : split<string>(it->second, delim1)) {
+        ///array += split_with_repeat<T>(row, delim2);
+		array.push_back(split_with_repeat<T>(row, delim2));
       }
       used.insert(name);
     }
@@ -129,13 +114,15 @@ struct ConfigFile {
   }
   void warn_unused(ostream& out, bool removeUnused = true) {
     Vector<string> unused;
-    LOOP(const PSS& p, params) {
+    // FIX: Replaced LOOP macro with standard range-based for
+    for (const PSS& p : params) {
       if (!in(used, p.first)) {
         unused += p.first;
       }
     }
     if (unused.size()) {
-      LOOP(string& s, unused) {
+      // FIX: Replaced LOOP macro with standard range-based for
+      for (string& s : unused) {
         out << "WARNING: " << s << " in config but never used" << endl;
         if (removeUnused) {
           params.erase(s);

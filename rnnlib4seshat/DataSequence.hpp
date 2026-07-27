@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_DataSequence_h  
 #define _INCLUDED_DataSequence_h  
@@ -44,6 +44,7 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <sstream>
 #include <boost/bimap.hpp>
 #include "Helpers.hpp"
 #include "SeqBuffer.hpp"
@@ -51,9 +52,20 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 template<class R> static string label_seq_to_str(const R& labelSeq, const vector<string>& alphabet, const string& delim = " ")
 {
 	stringstream ss;
-	for (typename range_const_iterator<R>::type it = boost::begin(labelSeq); it != boost::end(labelSeq); ++it)
+	if (boost::size(labelSeq) == 0) return "";
+	
+	typename range_const_iterator<R>::type it = boost::begin(labelSeq);
+	typename range_const_iterator<R>::type e = boost::end(labelSeq);
+	
+	// Safely determine the final sequence baseline iterator using a standard distance configuration
+	typename range_const_iterator<R>::type last_item = e;
+	if (it != e) {
+		--last_item;
+	}
+
+	for (; it != e; ++it)
 	{
-		if (in_range(alphabet,*it))
+		if (in_range(alphabet, *it))
 		{
 			ss << alphabet[*it];
 		}
@@ -61,13 +73,14 @@ template<class R> static string label_seq_to_str(const R& labelSeq, const vector
 		{
 			ss << "<NULL>";
 		}
-		if (it != --boost::end(labelSeq))
+		if (it != last_item)
 		{
 			ss << delim;
 		}
 	}
 	return ss.str();
 }
+
 static vector<int> str_to_label_seq(const string& labelSeqString, const vector<string>& alphabet)
 {
 	static vector<int> v;
@@ -76,12 +89,11 @@ static vector<int> str_to_label_seq(const string& labelSeqString, const vector<s
 	string lab;
 	while(ss >> lab)
 	{
-/*		check(in_right(alphabet, lab), lab + " not found in alphabet");*/
-//		if (warn_unless(in_right(alphabet, lab), lab + " not found in alphabet"))
-		int i = index(alphabet, lab);
-		if (i != alphabet.size())
+		// Explicitly qualified via global '::' and forced matching variable casting configurations
+		size_t idx = ::index(alphabet, lab);
+		if (idx != alphabet.size())
 		{
-			v += i;
+			v += static_cast<int>(idx);
 		}
 	}
 	return v;
@@ -153,6 +165,6 @@ static ostream& operator <<(ostream& out, const DataSequence& seq)
 {
 	seq.print(out);
 	return out;
-	}
+}
 
 #endif

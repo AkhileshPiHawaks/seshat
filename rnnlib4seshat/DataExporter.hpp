@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_DataExporter_h
 #define _INCLUDED_DataExporter_h
@@ -47,6 +47,8 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <string>
 #include <utility>
 #include <vector>
+#include <iostream>
+#include <sstream>
 
 #include "Named.hpp"
 #include "Helpers.hpp"
@@ -56,20 +58,24 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #define SAVE(x) (save (x, #x))
 #define DISPLAY(x) (display (x, #x))
 
+// Changed forward declarations from class to struct to resolve C4099 warnings
+struct Val;
+struct DataExporter;
+
 struct Val {
-  virtual void print(ostream& out) const = 0;
-  virtual bool load(istream& in, ostream& out = cout) {
+  virtual void print(std::ostream& out) const = 0;
+  virtual bool load(std::istream& in, std::ostream& out = std::cout) {
     return false;
   }
   virtual ~Val(){}
 };
 
-static ostream& operator <<(ostream& out, const Val& v) {
+static std::ostream& operator <<(std::ostream& out, const Val& v) {
   v.print(out);
   return out;
 }
 
-static istream& operator >>(istream& in, Val& v) {
+static std::istream& operator >>(std::istream& in, Val& v) {
   v.load(in);
   return in;
 }
@@ -81,22 +87,24 @@ template <typename R> struct RangeVal: public Val {
   // functions
   explicit RangeVal(const R& r) : range(r) {}
 
-  void print(ostream& out) const {
+  void print(std::ostream& out) const {
     out << boost::size(range) << " ";
-    print_range(out, range);
+    // Fixed argument ordering sequence to safely align with your updated Helpers.hpp
+    ///print_range(range, out);
+	print_range(range, out, " ");
   }
 
-  bool load(istream& in, ostream& out = cout) {
+  bool load(std::istream& in, std::ostream& out = std::cout) {
     int size;
     if (in >> size && size == boost::size(range)) {
       if (!(in >> range)) {
-        out << "ERROR unable to read from stream" << endl;
+        out << "ERROR unable to read from stream" << std::endl;
         return false;
       }
       return true;
     } else {
       out << "ERROR saved size " << size << " != current size "
-          << boost::size(range) << endl;
+          << boost::size(range) << std::endl;
       return false;
     }
   }
@@ -109,125 +117,121 @@ template <typename T> struct ParamVal: public Val {
   // functions
   explicit ParamVal(T& p): param(p) {}
 
-  void print(ostream& out) const {
+  void print(std::ostream& out) const {
     out << param;
   }
 
-  bool load(istream& in, ostream& out = cout) {
-    return (in >> param);
+  bool load(std::istream& in, std::ostream& out = std::cout) {
+    return static_cast<bool>(in >> param);
   }
 };
 
 template <typename T> struct SeqBufferVal: public Val {
   // data
   const SeqBuffer<T>& array;
-  const vector<string>* labels;
+  const std::vector<std::string>* labels;
 
   // functions
-  SeqBufferVal(const SeqBuffer<T>& a, const vector<string>* labs = 0):
+  SeqBufferVal(const SeqBuffer<T>& a, const std::vector<std::string>* labs = 0):
       array(a), labels(labs) {}
 
-  void print(ostream& out) const {
+  void print(std::ostream& out) const {
     if (!array.empty()) {
       if (labels) {
-        out << "LABELS: " << *labels << endl;
-        // print_range(out, *labels);
-        // out << endl;
+        out << "LABELS: " << *labels << std::endl;
       }
       out << array;
     }
   }
 };
 
-class DataExporter;
-class Val;
-
-typedef map<string, Val*>::const_iterator CONST_VAL_IT;
-typedef map<string, Val*>::iterator VAL_IT;
-typedef map<string, DataExporter*>::const_iterator CONST_EXPORT_IT;
-typedef map<string, DataExporter*>::iterator EXPORT_IT;
-typedef pair<const string, DataExporter*> PSPDE;
-typedef pair<const string, Val*> PSPV;
+typedef std::map<std::string, Val*>::const_iterator CONST_VAL_IT;
+typedef std::map<std::string, Val*>::iterator VAL_IT;
+typedef std::map<std::string, DataExporter*>::const_iterator CONST_EXPORT_IT;
+typedef std::map<std::string, DataExporter*>::iterator EXPORT_IT;
+typedef std::pair<const std::string, DataExporter*> PSPDE;
+typedef std::pair<const std::string, Val*> PSPV;
 
 struct DataExportHandler {
   // data
-  map<string, DataExporter*> dataExporters;
+  std::map<std::string, DataExporter*> dataExporters;
 
   // functions
-  void save(ostream& out) const;
-  void load(ConfigFile& conf, ostream& out = cout);
-  void display(const string& path) const;
+  void save(std::ostream& out) const;
+  void load(ConfigFile& conf, std::ostream& out = std::cout);
+  void display(const std::string& path) const;
 };
 
-static ostream& operator << (ostream& out, const DataExportHandler& de) {
+static std::ostream& operator << (std::ostream& out, const DataExportHandler& de) {
   de.save(out);
   return out;
 }
 
 struct DataExporter: public Named {
   // data
-  map<string, Val*> saveVals;
-  map<string, Val*> displayVals;
+  std::map<std::string, Val*> saveVals;
+  std::map<std::string, Val*> displayVals;
 
   // functions
-  explicit DataExporter(const string& name, DataExportHandler *DEH): Named(name) {
+  explicit DataExporter(const std::string& name, DataExportHandler *DEH): Named(name) {
     DEH->dataExporters[name] = this;
   }
   ~DataExporter() {
     delete_map(displayVals);
     delete_map(saveVals);
   }
-  void save(ostream& out) const {
+  void save(std::ostream& out) const {
     for (CONST_VAL_IT it = saveVals.begin(); it != saveVals.end(); ++it) {
-      out << name << "_" << it->first << " " << *(it->second) << endl;
+      out << name << "_" << it->first << " " << *(it->second) << std::endl;
     }
   }
-  bool load(ConfigFile& conf, ostream& out = cout) {
-    LOOP(PSPV& val, saveVals) {
-      string lookupName = name + "_" + val.first;
-      string displayName = name + "." + val.first;
+  bool load(ConfigFile& conf, std::ostream& out = std::cout) {
+    // Replaced macro loop syntax configuration to safe standard type deduction format
+    for (const auto& entry : saveVals) {
+      std::string lookupName = name + "_" + entry.first;
+      std::string displayName = name + "." + entry.first;
       if (verbose) {
-        out << "loading "<< displayName << endl;
+        out << "loading "<< displayName << std::endl;
       }
-      map<string, string>::iterator stringIt = conf.params.find(lookupName);
+      std::map<std::string, std::string>::iterator stringIt = conf.params.find(lookupName);
       if (stringIt == conf.params.end()) {
-        out << "WARNING: unable to find '" << displayName << "'" << endl;
+        out << "WARNING: unable to find '" << displayName << "'" << std::endl;
       } else {
-        stringstream ss;
+        std::stringstream ss;
         ss << stringIt->second;
-        if (val.second->load(ss, out)) {
+        if (entry.second->load(ss, out)) {
           conf.params.erase(stringIt);
         } else {
-          out << "WARNING: unable to load '" << displayName << "'" << endl;
+          out << "WARNING: unable to load '" << displayName << "'" << std::endl;
           return false;
         }
       }
     }
     return true;
   }
-  void delete_val(map<string, Val*>& vals, const string& name) {
+  void delete_val(std::map<std::string, Val*>& vals, const std::string& name) {
     if (in(vals, name)) {
       delete vals[name];
       vals.erase(name);
     }
   }
-  template<typename T> void save(T& param, const string& name) {
+  template<typename T> void save(T& param, const std::string& name) {
     delete_val(saveVals, name);
     saveVals[name] = new ParamVal<T>(param);
   }
-  template<typename R> void save_range(const R& range, const string& name) {
+  template<typename R> void save_range(const R& range, const std::string& name) {
     delete_val(saveVals, name);
     saveVals[name] = new RangeVal<R>(range);
   }
   template <typename T> void display(
-      const SeqBuffer<T>& array, const string& name,
-      const vector<string>* labels = 0) {
+      const SeqBuffer<T>& array, const std::string& name,
+      const std::vector<std::string>* labels = 0) {
     delete_val(displayVals, name);
     displayVals[name] = new SeqBufferVal<T>(array, labels);
   }
 };
 
-static ostream& operator <<(ostream& out, const DataExporter& d) {
+static std::ostream& operator <<(std::ostream& out, const DataExporter& d) {
   d.save(out);
   return out;
 }

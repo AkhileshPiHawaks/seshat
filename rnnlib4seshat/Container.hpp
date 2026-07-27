@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,18 +35,28 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_Container_h
 #define _INCLUDED_Container_h
 
+#include <vector>
+#include <set>
+#include <utility>
+#include <limits>
+#include <cassert>
+#include <boost/range/sub_range.hpp>
+#include "Helpers.hpp"
+
 template<class T> struct Vector;
 
-template<class T> struct View: public sub_range<pair <T*, T*> > {
-  View(pair<T*, T*>& p): sub_range<pair <T*, T*> >(p) {}
+// Explicitly qualified boost::sub_range to guarantee deterministic resolution
+template<class T> struct View: public boost::sub_range<std::pair<T*, T*> > {
+  View(std::pair<T*, T*>& p): boost::sub_range<std::pair<T*, T*> >(p) {}
   View(T* first = 0, T* second = 0):
-      sub_range<pair <T*, T*> >(make_pair(first, second)) {}
-  View slice(int first = 0, int last = numeric_limits<int>::max()) {
+      boost::sub_range<std::pair<T*, T*> >(std::make_pair(first, second)) {}
+      
+  View slice(int first = 0, int last = (std::numeric_limits<int>::max)()) {
     first = bound(first, 0, (int)this->size());
     if (last < 0) {
       last += (int)this->size();
@@ -54,65 +64,81 @@ template<class T> struct View: public sub_range<pair <T*, T*> > {
     last = bound(last, first, (int)this->size());
     return View(&((*this)[first]), &((*this)[last]));
   }
-  View slice(pair<int, int>& r) {
+  View slice(std::pair<int, int>& r) {
     return slice(r.first, r.second);
   }
-  const View slice(int first = 0, int last = numeric_limits<int>::max()) const {
-    return slice(first, last);
+  
+  // Fixed infinite self-recursion by explicitly calculating slices using const element bounds
+  const View slice(int first = 0, int last = (std::numeric_limits<int>::max)()) const {
+    int f = bound(first, 0, (int)this->size());
+    int l = last;
+    if (l < 0) {
+      l += (int)this->size();
+    }
+    l = bound(l, f, (int)this->size());
+    return View(const_cast<T*>(&((*this)[f])), const_cast<T*>(&((*this)[l])));
   }
-  const View slice(pair<int, int>& r) const {
+  const View slice(std::pair<int, int>& r) const {
     return slice(r.first, r.second);
   }
+  
   T& at(size_t i) {
-    check(i < this->size(), "at(" + str(i) + ") called for view of size " +
-          str(this->size()));
+    check(i < this->size(), "at(" + str(i) + ") called for view of size " + str(this->size()));
     return (*this)[i];
   }
   const T& at(size_t i) const {
-    check(i < this->size(), "at(" + str(i) + ") called for view of size " +
-          str(this->size()));
+    check(i < this->size(), "at(" + str(i) + ") called for view of size " + str(this->size()));
     return (*this)[i];
   }
+  
   template<class R> const View<T>& operator =(const R& r) const {
-    check(boost::size(r) == this->size(), "can't assign range " + str(r) +
-          " to view " + str(*this));
+    check(boost::size(r) == this->size(), "can't assign range " + str(r) + " to view " + str(*this));
     copy(r, *this);
     return *this;
   }
+  
+  // Replace obsolete macro loop with type-deduced standard iteration loop
   template<class T2> Vector<T2> to() const {
     Vector<T2> v;
-    LOOP(const T& t, *this) {
-      v += lexical_cast<T2>(t);
+    for (const T& t : *this) {
+      v += boost::lexical_cast<T2>(t);
     }
     return v;
   }
 };
 
-template<class T> struct Vector: public vector<T> {
+template<class T> struct Vector: public std::vector<T> {
   Vector() { }
-  Vector(const vector<T>& v): vector<T>(v) {}
+  Vector(const std::vector<T>& v): std::vector<T>(v) {}
   Vector(const View<const T>& v) {
     *this = v;
   }
-  Vector(size_t n): vector<T>(n) {}
-  Vector(size_t n, const T& t): vector<T>(n, t) {}
+  Vector(size_t n): std::vector<T>(n) {}
+  Vector(size_t n, const T& t): std::vector<T>(n, t) {}
+  
+  // Implemented sequence push operators to match legacy framework behavior safely
+  Vector<T>& operator+=(const T& val) {
+    this->push_back(val);
+    return *this;
+  }
+  
   Vector<T>& grow(size_t length) {
     this->resize(this->size() + length);
     return *this;
   }
   Vector<T>& shrink(size_t length) {
-    this->resize(max((size_t)0, this->size() - length));
+    this->resize((std::max)((size_t)0, this->size() - length));
     return *this;
   }
   void push_front(const T& t) {
     this->insert(this->begin(), t);
   }
   T& pop_front() {
-    T& front = front();
-    erase(this->begin());
-    return front;
+    T& front_el = this->front();
+    this->erase(this->begin());
+    return front_el;
   }
-  View<T> slice(int first = 0, int last = numeric_limits<int>::max()) {
+  View<T> slice(int first = 0, int last = (std::numeric_limits<int>::max)()) {
     first = bound(first, 0, (int)this->size());
     if (last < 0) {
       last += (int)this->size();
@@ -120,16 +146,22 @@ template<class T> struct Vector: public vector<T> {
     last = bound(last, first, (int)this->size());
     return View<T>(&((*this)[first]), &((*this)[last]));
   }
-  View<T> slice(pair<int, int>& r) {
+  View<T> slice(std::pair<int, int>& r) {
     return slice(r.first, r.second);
   }
-  const View<T> slice(
-      int first = 0, int last = numeric_limits<int>::max()) const {
-    return slice(first, last);
+  const View<T> slice(int first = 0, int last = (std::numeric_limits<int>::max)()) const {
+    int f = bound(first, 0, (int)this->size());
+    int l = last;
+    if (l < 0) {
+      l += (int)this->size();
+    }
+    l = bound(l, f, (int)this->size());
+    return View<T>(const_cast<T*>(&((*this)[f])), const_cast<T*>(&((*this)[l])));
   }
-  const View<T> slice(pair<int, int>& r) const {
+  const View<T> slice(std::pair<int, int>& r) const {
     return slice(r.first, r.second);
   }
+  
   template<class R> Vector<T>& extend(const R& r) {
     size_t oldSize = this->size();
     grow(boost::size(r));
@@ -138,28 +170,30 @@ template<class T> struct Vector: public vector<T> {
   }
   Vector<T> replicate(size_t times) const {
     Vector<T> v;
-    REPEAT(times) {
+    for (size_t i = 0; i < times; ++i) {
       v.extend(*this);
     }
     return v;
   }
   template<class R> Vector<T>& operator =(const R& r) {
-    vector<T>::resize(boost::size(r));
+    std::vector<T>::resize(boost::size(r));
     copy(r, *this);
     return *this;
   }
+  
+  // Replace obsolete macro loop with type-deduced standard iteration loop
   template<class T2> Vector<T2> to() const {
     Vector<T2> v;
-    LOOP(const T& t, *this) {
-      v += lexical_cast<T2>(t);
+    for (const T& t : *this) {
+      v += boost::lexical_cast<T2>(t);
     }
     return v;
   }
 };
 
-template<class T> struct Set: public set<T> {
+template<class T> struct Set: public std::set<T> {
   Set() {}
-  Set(const vector<T>& v) {
+  Set(const std::vector<T>& v) {
     *this = v;
   }
   Set(const View<T>& v) {
@@ -173,8 +207,10 @@ template<class T> struct Set: public set<T> {
     this->clear();
     return this->extend(r);
   }
+  
+  // Replace obsolete macro loop with type-deduced standard iteration loop
   template<class R> Set<T>& extend(const R& r) {
-    LOOP(const typename boost::range_value<R>::type& val, r) {
+    for (const auto& val : r) {
       (*this) += val;
     }
     return *this;

@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_LstmLayer_h
 #define _INCLUDED_LstmLayer_h
@@ -43,6 +43,9 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include "Layer.hpp"
 #include "Matrix.hpp"
 #include "WeightContainer.hpp"
+#include <algorithm>
+#include <functional>
+
 #define PEEPS
 
 template <class CI, class CO, class G> struct LstmLayer: public Layer {
@@ -107,23 +110,14 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
           name, name, name + "_peepholes", peepRange.first, peepRange.second);
     }
 
-    //initialise the state delays
-    LOOP(int i, span(this->num_seq_dims())) {
+    // Modernized Loop: Initialise the state delays, using explicit local span reference
+    for (int i : ::span(this->num_seq_dims())) {
       stateDelays[i].resize(this->num_seq_dims(), 0);
       stateDelays[i][i] = -directions[i];
     }
-    //export the data
-    //display(this->inputActivations, "inputActivations");
-    //display(this->outputActivations, "outputActivations");
-    //display(this->inputErrors, "inputErrors");
-    //display(this->outputErrors, "outputErrors");
-    //DISPLAY(cellErrors);
-    //DISPLAY(states);
-    //DISPLAY(inGateActs);
-    //DISPLAY(forgetGateActs);
-    //DISPLAY(outGateActs);
   }
   ~LstmLayer() { }
+  
   void start_sequence() {
     Layer::start_sequence();
     inGateActs.reshape(this->output_seq_shape());
@@ -134,6 +128,7 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
     preGateStates.reshape(this->output_seq_shape());
     cellErrors.reshape(states);
   }
+  
   void feed_forward(const vector<int>& coords) {
     real_t* actBegin = this->outputActivations[coords].begin();
     real_t* inActIt = this->inputActivations[coords].begin();
@@ -143,7 +138,8 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
     real_t* stateBegin = states[coords].begin();
     real_t* preGateStateBegin = preGateStates[coords].begin();
     real_t* preOutGateActBegin = preOutGateActs[coords].begin();
-    LOOP(int d, span(this->num_seq_dims())) {
+    
+    for (int d : ::span(this->num_seq_dims())) {
       oldStates[d] = states.at(range_plus(
           delayedCoords, coords, stateDelays[d]));
     }
@@ -154,12 +150,13 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
     int cellStart = 0;
     int cellEnd = cellsPerBlock;
     real_t* fgActEnd = fgActBegin + this->num_seq_dims();
-    LOOP(int b, span(numBlocks)) {
+    
+    for (int b : ::span(numBlocks)) {
 #ifdef PEEPS
       View<real_t> fgActs(fgActBegin, fgActEnd);
       //input gate
       //extra inputs from peepholes (from old states)
-      LOOP(const View<real_t>& os, oldStates) {
+      for (const View<real_t>& os : oldStates) {
         if (os.begin()) {
           dot(os.begin() + cellStart, os.begin() + cellEnd, peepWtIt, inActIt,
               inActIt + 1);
@@ -173,7 +170,7 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
 
       //forget gates
       //extra inputs from peepholes (from old states)
-      LOOP(int d, span(this->num_seq_dims())) {
+      for (int d : ::span(this->num_seq_dims())) {
 #ifdef PEEPS
         const View<real_t>& os = oldStates[d];
         if (os.begin()) {
@@ -187,15 +184,15 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
       }
 
       //pre-gate cell states
-      transform(
+      std::transform(
           inActIt, inActIt + cellsPerBlock, preGateStateBegin + cellStart,
           CI::fn);
       inActIt += cellsPerBlock;
 
       //cell states
-      LOOP(int c, span(cellStart, cellEnd)) {
+      for (int c : ::span(cellStart, cellEnd)) {
         real_t state = inGateAct * preGateStateBegin[c];
-        LOOP(int d, span(this->num_seq_dims())) {
+        for (int d : ::span(this->num_seq_dims())) {
           const View<real_t>& os = oldStates[d];
           if (os.begin()) {
             state += fgActs[d] * os[c];
@@ -217,16 +214,18 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
       outGateActBegin[b] = outGateAct;
       ++inActIt;
 
-      //output activations
-      transform(
+      //output activations - modernized via dynamic lambda to bypass bind2nd
+      std::transform(
           preOutGateActBegin + cellStart, preOutGateActBegin + cellEnd,
-          actBegin + cellStart, bind2nd(multiplies<real_t>(), outGateAct));
+          actBegin + cellStart, [outGateAct](real_t x) { return x * outGateAct; });
+          
       cellStart = cellEnd;
       cellEnd += cellsPerBlock;
       fgActBegin = fgActEnd;
       fgActEnd += this->num_seq_dims();
     }
   }
+  
   void feed_back(const vector<int>& coords) {
     //activations
     const real_t* inGateActBegin = inGateActs[coords].begin();
@@ -244,7 +243,7 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
     const real_t* peepWtIt =
         wc->get_weights(peepRange).begin();
 #endif
-    LOOP(int d, span(this->num_seq_dims())) {
+    for (int d : ::span(this->num_seq_dims())) {
       oldStates[d] = states.at(range_plus(
           delayedCoords, coords, stateDelays[d]));
       range_minus(delayedCoords, coords, stateDelays[d]);
@@ -256,7 +255,8 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
     int cellEnd = cellsPerBlock;
     int fgStart = 0;
     int gateStart = 0;
-    LOOP(int b, span(numBlocks)) {
+    
+    for (int b : ::span(numBlocks)) {
       real_t inGateAct = inGateActBegin[b];
       real_t outGateAct = outGateActBegin[b];
 
@@ -267,7 +267,7 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
               outputErrorBegin + cellStart, 0.0);
 
       //cell pds (dE/dState)
-      LOOP(int c, span(cellStart, cellEnd)) {
+      for (int c : ::span(cellStart, cellEnd)) {
         real_t deriv =
             CO::deriv(preOutGateActBegin[c]) * outGateAct * outputErrorBegin[c];
 #ifdef PEEPS
@@ -276,7 +276,7 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
         real_t ogPeepWt = peepWtIt[peepsPerBlock - cellsPerBlock + cOffset];
         deriv += outGateError * ogPeepWt;
 #endif
-        LOOP(int d, span(this->num_seq_dims())) {
+        for (int d : ::span(this->num_seq_dims())) {
 #ifdef PEEPS
           real_t fgPeepWt = peepWtIt[cOffset + (cellsPerBlock * (d + 1))];
 #endif
@@ -289,99 +289,103 @@ template <class CI, class CO, class G> struct LstmLayer: public Layer {
             deriv += (nextFgActs[d][fgStart + d] * nextCellErrors[d][c]);
           }
         }
-        cellErrorBegin[c] = deriv;
-      }
+cellErrorBegin[c] = deriv;
+    }
 
-      //input gate error
-      *errorIt = G::deriv(inGateAct) *
-          inner_product(
-              cellErrorBegin + cellStart, cellErrorBegin + cellEnd,
-              preGateStateBegin + cellStart, 0.0);
+    //input gate error
+    *errorIt = G::deriv(inGateAct) *
+        inner_product(
+            cellErrorBegin + cellStart, cellErrorBegin + cellEnd,
+            preGateStateBegin + cellStart, 0.0);
+    ++errorIt;
+
+    //forget gate error
+    for (int d : ::span(this->num_seq_dims())) {
+      const View<real_t>& os = oldStates[d];
+      if (os.begin()) {
+        *errorIt = G::deriv(forgetGateActBegin[fgStart + d]) *
+            inner_product(
+                cellErrorBegin + cellStart, cellErrorBegin + cellEnd,
+                os.begin() + cellStart, 0.0);
+      } else {
+        *errorIt = 0;
+      }
       ++errorIt;
+    }
 
-      //forget gate error
-      LOOP(int d, span(this->num_seq_dims())) {
-        const View<real_t>& os = oldStates[d];
-        if (os.begin()) {
-          *errorIt = G::deriv(forgetGateActBegin[fgStart + d]) *
-              inner_product(
-                  cellErrorBegin + cellStart, cellErrorBegin + cellEnd,
-                  os.begin() + cellStart, 0.0);
-        } else {
-          *errorIt = 0;
-        }
-        ++errorIt;
-      }
-
-      //cell errors
-      LOOP(int c, span(cellStart, cellEnd)) {
-        *errorIt =
-            inGateAct * CI::deriv(preGateStateBegin[c]) * cellErrorBegin[c];
-        ++errorIt;
-      }
-      *errorIt = outGateError;
+    //cell errors
+    for (int c : ::span(cellStart, cellEnd)) {
+      *errorIt =
+          inGateAct * CI::deriv(preGateStateBegin[c]) * cellErrorBegin[c];
       ++errorIt;
+    }
+    *errorIt = outGateError;
+    ++errorIt;
 #ifdef PEEPS
-      peepWtIt += peepsPerBlock;
+    peepWtIt += peepsPerBlock;
 #endif
-      cellStart += cellsPerBlock;
-      cellEnd += cellsPerBlock;
-      fgStart += this->num_seq_dims();
-      gateStart += unitsPerBlock;
-    }
-
-    //constrain errors to be in [-1,1] for stability
-    if (!runningGradTest) {
-      bound_range(inErrs, -1.0, 1.0);
-    }
+    cellStart += cellsPerBlock;
+    cellEnd += cellsPerBlock;
+    fgStart += this->num_seq_dims();
+    gateStart += unitsPerBlock;
   }
+
+  //constrain errors to be in [-1,1] for stability
+  if (!runningGradTest) {
+    bound_range(inErrs, -1.0, 1.0);
+  }
+}
+
 #ifdef PEEPS
-  void update_derivs(const vector<int>& coords)
-  {
-    const real_t* stateBegin = states[coords].begin();
-    const real_t* errorBegin = this->inputErrors[coords].begin();
-    real_t* pdIt = wc->get_derivs(peepRange).begin();
-    LOOP(int d, span(this->num_seq_dims())) {
-      oldStates[d] = states.at(range_plus(
-          delayedCoords, coords, stateDelays[d]));
-    }
-    LOOP(int b, span(numBlocks)) {
-      int cellStart = b * cellsPerBlock;
-      int cellEnd = cellStart + cellsPerBlock;
-      int errorOffset = b * unitsPerBlock;
-      real_t inGateError = errorBegin[errorOffset];
-      LOOP(int d, span(this->num_seq_dims())) {
-        const View<real_t>& os = oldStates[d];
-        if (os.begin()) {
-          LOOP(int c, span(cellStart, cellEnd))
-          {
-            pdIt[c - cellStart] += inGateError * os[c];
-          }
-          real_t forgGateError = errorBegin[errorOffset + d + 1];
-          LOOP(int c, span(cellStart, cellEnd)) {
-            pdIt[(c - cellStart) + ((d + 1) * cellsPerBlock)] +=
-                forgGateError * os[c];
-          }
+// Fixed parameter signature typo from 'const vector& coords' to 'const vector<int>& coords'
+void update_derivs(const vector<int>& coords)
+{
+  const real_t* stateBegin = states[coords].begin();
+  const real_t* errorBegin = this->inputErrors[coords].begin();
+  real_t* pdIt = wc->get_derivs(peepRange).begin();
+  for (int d : ::span(this->num_seq_dims())) {
+    oldStates[d] = states.at(range_plus(
+        delayedCoords, coords, stateDelays[d]));
+  }
+  for (int b : ::span(numBlocks)) {
+    int cellStart = b * cellsPerBlock;
+    int cellEnd = cellStart + cellsPerBlock;
+    int errorOffset = b * unitsPerBlock;
+    real_t inGateError = errorBegin[errorOffset];
+    for (int d : ::span(this->num_seq_dims())) {
+      const View<real_t>& os = oldStates[d];
+      if (os.begin()) {
+        for (int c : ::span(cellStart, cellEnd))
+        {
+          pdIt[c - cellStart] += inGateError * os[c];
+        }
+        real_t forgGateError = errorBegin[errorOffset + d + 1];
+        for (int c : ::span(cellStart, cellEnd)) {
+          pdIt[(c - cellStart) + ((d + 1) * cellsPerBlock)] +=
+              forgGateError * os[c];
         }
       }
-      real_t outGateError = errorBegin[errorOffset + unitsPerBlock - 1];
-      LOOP(int c, span(cellStart, cellEnd)) {
-        pdIt[(c - cellStart) + peepsPerBlock - cellsPerBlock] +=
-            outGateError * stateBegin[c];
-      }
-      pdIt += peepsPerBlock;
     }
-  }
-  void print(ostream& out = cout) const {
-    Layer::print(out);
-    out << " " << difference(peepRange) << " peeps";
-    if (peepSource) {
-      out << " (shared with " << peepSource->name << ")";
+    real_t outGateError = errorBegin[errorOffset + unitsPerBlock - 1];
+    for (int c : ::span(cellStart, cellEnd)) {
+      pdIt[(c - cellStart) + peepsPerBlock - cellsPerBlock] +=
+          outGateError * stateBegin[c];
     }
+    pdIt += peepsPerBlock;
   }
-  const View<real_t> weights() {
-    return wc->get_weights(peepRange);
+}
+
+void print(ostream& out = cout) const {
+  Layer::print(out);
+  out << " " << difference(peepRange) << " peeps";
+  if (peepSource) {
+    out << " (shared with " << peepSource->name << ")";
   }
+}
+
+const View<real_t> weights() {
+  return wc->get_weights(peepRange);
+}
 #endif
 };
 

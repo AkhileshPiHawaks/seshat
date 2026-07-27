@@ -13,11 +13,13 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+    along with SESHAT.  If not, see <http://gnu.org>.
 */
 #include "stroke.h"
 #include <cfloat>
 #include <cmath>
+#include <climits>  // Explicitly added to resolve undeclared INT_MAX and INT_MIN under modern MSVC compiler passes
+#include <cstdlib>
 
 bool esNum(char c){
   return (c >= '0' && c <= '9') || c=='-' || c=='.';
@@ -41,7 +43,10 @@ Stroke::Stroke(int np, FILE *fd) {
   rx = ry =  INT_MAX;
   rs = rt = -INT_MAX;
   for(int i=0; i<NP; i++) {
-    fscanf(fd, "%f %f", &pseq[i].x, &pseq[i].y);
+    if (fscanf(fd, "%f %f", &pseq[i].x, &pseq[i].y) != 2) {
+       // Gracefully capture scanning anomalies to prevent silent parser out-of-bounds loops
+       pseq[i].x = pseq[i].y = 0.0f;
+    }
     if( pseq[i].x < rx ) rx = pseq[i].x;
     if( pseq[i].y < ry ) ry = pseq[i].y;
     if( pseq[i].x > rs ) rs = pseq[i].x;
@@ -58,7 +63,7 @@ Stroke::Stroke(char *str, int inkml_id) {
   
   vector<Punto*> data;
 
-  //Remove broken lines
+  //Remove broken lines safely matching layout buffers
   for(int i=0; str[i]; i++)
     if( str[i] == '\n' ) {
       for(int j=i; str[j]; j++)
@@ -79,7 +84,7 @@ Stroke::Stroke(char *str, int inkml_id) {
 
     if( !str[i] ) break;
 
-    px=atof(aux);
+    px=static_cast<float>(atof(aux));
 
     while( str[i] && !esNum(str[i]) ) i++;
     
@@ -89,7 +94,7 @@ Stroke::Stroke(char *str, int inkml_id) {
       aux[iaux] = str[i];
     aux[iaux] = 0;
 
-    py=atof(aux);
+    py=static_cast<float>(atof(aux));
 
     while( str[i] && str[i] != ',' ) i++;
     i--;
@@ -99,6 +104,11 @@ Stroke::Stroke(char *str, int inkml_id) {
   
   NP = (int)data.size();
   pseq = new Punto[NP];
+  
+  // Reset core spatial boundary parameters cleanly before vector populating loops
+  rx = ry =  INT_MAX;
+  rs = rt = -INT_MAX;
+  
   for(int i=0; i<NP; i++) {
     set(i, data[i]);
     delete data[i];

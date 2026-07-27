@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,12 +35,14 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_TranscriptionLayer_h  
 #define _INCLUDED_TranscriptionLayer_h  
 
 #include <boost/bimap.hpp>
+#include <boost/range/combine.hpp>
+#include <algorithm>
 #include "SoftmaxLayer.hpp"
 #include "StringAlignment.hpp"
 
@@ -63,7 +65,7 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
   TranscriptionLayer(ostream& o, const string& name, const vector<string>& labs, WeightContainer *wc, DataExportHandler *deh, bool cm = false):
 	  SoftmaxLayer(name, 1, make_target_labels(labs), wc, deh),
 		out(o),
-		blank(index(targetLabels, "blank")),
+		blank(static_cast<int>(::index(targetLabels, "blank"))), // Added explicit global scope resolution
 		dEdYTerms(output_size()),
 		confusionMatrix(cm)
 	{
@@ -88,14 +90,16 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		}
 		int start = max(0, totalSegs - (2 *(totalTime-time)));
 		int end = min(totalSegs, 2 * (time + 1));
-		return span<int>(start, end);
+		return ::span<int>(start, end); // Added explicit global scope resolution
 	}
 	vector<int>& path_to_string(const vector<int>& path) const
 	{
 		static vector<int> str;
 		str.clear();
 		int prevLabel = -1;
-		LOOP (int label, path)
+		
+		// Modernized: Replaced legacy macro with a type-safe range-for loop
+		for (int label : path)
 		{
 			if (label != blank && (str.empty() || label != str.back() || prevLabel == blank))
 			{
@@ -109,7 +113,9 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 	{
 		static vector<int> path;
 		path.clear();
-		LOOP(int i, span(outputActivations.seq_size()))
+		
+		// Modernized: Replaced legacy macro with a standard counting loop using explicit global ::span
+		for (int i = 0; i < static_cast<int>(outputActivations.seq_size()); ++i)
 		{
 			path += arg_max(outputActivations[i]);
 		}
@@ -121,10 +127,12 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 	}
 	real_t calculate_errors(const DataSequence& seq)
 	{
-		totalTime = outputActivations.seq_size();
-		int requiredTime = seq.targetLabelSeq.size();
+		totalTime = static_cast<int>(outputActivations.seq_size());
+		int requiredTime = static_cast<int>(seq.targetLabelSeq.size());
 		int oldLabel = -1;
-		LOOP(int label, seq.targetLabelSeq)
+		
+		// Modernized: Replaced legacy macro with a standard range-for loop
+		for (int label : seq.targetLabelSeq)
 		{
 			if (label == oldLabel)
 			{
@@ -137,7 +145,7 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 			out << "warning, seq " << seq.tag << " has requiredTime " << requiredTime << " > totalTime " << totalTime << endl;
 			return 0;
 		}		
-		totalSegments = (seq.targetLabelSeq.size() * 2) + 1;
+		totalSegments = (static_cast<int>(seq.targetLabelSeq.size()) * 2) + 1;
 		
 		//calculate the forward variables
 		forwardVariables.reshape_with_depth(list_of(totalTime), totalSegments, 0);
@@ -146,12 +154,16 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		{
 			forwardVariables.data[1] = logActivations.data[seq.targetLabelSeq[0]];
 		}
-		LOOP(int t, span(1, totalTime))
+		
+		// Modernized: Replaced legacy macro with a standard loop
+		for (int t = 1; t < totalTime; ++t)
 		{
 			View<Log<real_t> > logActs = logActivations[t];
 			View<Log<real_t> > oldFvars = forwardVariables[t-1];
 			View<Log<real_t> > fvars = forwardVariables[t];
-			LOOP(int s, segment_range(t))
+			
+			// Modernized: Replaced legacy macro with an explicit iterator sweep over segment ranges
+			for (int s : segment_range(t))
 			{
 				Log<real_t> fv;
 				//s odd (label output)
@@ -195,13 +207,15 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		{
 			nth_last(lastBvs, 2) = 1;
 		}
-		//LOOP over time, calculating backward variables recursively
-		LOOP_BACK(int t, span(totalTime - 1))
+		
+		// Modernized LOOP_BACK: Implemented a robust decrementing index pass replacing legacy macro operations
+		for (int t = totalTime - 2; t >= 0; --t)
 		{
 			View<Log<real_t> > oldLogActs = logActivations[t+1];
 			View<Log<real_t> > oldBvars = backwardVariables[t+1];
 			View<Log<real_t> > bvars = backwardVariables[t];
-			LOOP(int s, segment_range(t))
+			
+			for (int s : segment_range(t))
 			{
 				Log<real_t> bv;
 				
@@ -233,24 +247,29 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 				bvars[s] = bv;
 			}
 		}
+		
 		//inject the training errors
-		LOOP(int time, span(totalTime))
+		for (int time = 0; time < totalTime; ++time)
 		{
 			fill(dEdYTerms, Log<real_t>(0));
 			View<Log<real_t> > fvars = forwardVariables[time];
 			View<Log<real_t> > bvars = backwardVariables[time];
-			LOOP (int s, span(totalSegments))
+			
+			for (int s = 0; s < totalSegments; ++s)
 			{
 				//k = blank for even s, target label for odd s
 				int k = (s&1) ? seq.targetLabelSeq[s/2] : blank;
 				dEdYTerms[k] += (fvars[s] * bvars[s]);
 			}
-			LOOP(TDLL t, zip(outputErrors[time], dEdYTerms, logActivations[time]))
+			
+			// Modernized: Replaced template zip & legacy .get<N> syntax with boost::combine + standard structured bindings
+			for (auto&& [outErr, dEdY, logAct] : boost::combine(outputErrors[time], dEdYTerms, logActivations[time]))
 			{
-				t.get<0>() = -((t.get<1>() / (logProb * t.get<2>())).exp());
+				outErr = -((dEdY / (logProb * logAct)).exp());
 			}
 		}
-		//calculate the aligment errors
+		
+		//calculate the alignment errors
 		outputLabelSeq = best_label_seq();
 		StringAlignment<vector<int>, vector<int> > alignment(seq.targetLabelSeq, outputLabelSeq, verbose);
 		real_t labelError = alignment.distance;
@@ -261,7 +280,7 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		real_t ctcError = -logProb.log();
 		
 		//store errors in map
-		int normFactor = seq.targetLabelSeq.size(); 
+		int normFactor = static_cast<int>(seq.targetLabelSeq.size()); 
 		normFactors["labelError"] = normFactor;
 		normFactors["substitutions"] = normFactor;
 		normFactors["deletions"] = normFactor;
@@ -273,22 +292,23 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		ERR(deletions);
 		ERR(insertions);
 		ERR(ctcError);
+		
 		if (confusionMatrix)
 		{
-			LOOP (const PII& p, alignment.delsMap)
+			for (const auto& p : alignment.delsMap)
 			{
 				errorMap["_" + targetLabels[p.first] + "_deletions"] += (real_t)p.second / normFactor;
 			}			
-			LOOP (const PII& p, alignment.insMap)
+			for (const auto& p : alignment.insMap)
 			{
 				errorMap["_" + targetLabels[p.first] + "_insertions"] += (real_t)p.second / normFactor;
 			}	
 			typedef pair<int, map<int,int> > subsPair;
-			LOOP (const subsPair& p, alignment.subsMap)
+			for (const auto& p : alignment.subsMap)
 			{
 				int refIndex = p.first;
 				errorMap["_" + targetLabels[refIndex] + "_substitutions"] += (real_t) sum_right(p.second) / normFactor;
-				LOOP (const PII& p2, p.second)
+				for (const auto& p2 : p.second)
 				{
 					errorMap["_" + targetLabels[refIndex] + "->" + targetLabels[p2.first]] += (real_t)p2.second / normFactor;
 				}
@@ -297,6 +317,8 @@ struct TranscriptionLayer: public SoftmaxLayer, public NetworkOutput
 		if (verbose)
 		{
 			out << "target label sequence (length " << seq.targetLabelSeq.size() << "):" << endl << label_seq_to_str(seq.targetLabelSeq, targetLabels) << endl;
+//---------------------------------------------------------------
+
 			out << "output label sequence (length " << outputLabelSeq.size() << "):" << endl << label_seq_to_str(outputLabelSeq, targetLabels) << endl;
 		}
 		return ctcError;

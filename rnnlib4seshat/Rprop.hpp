@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_Rprop_h
 #define _INCLUDED_Rprop_h
@@ -83,7 +83,9 @@ struct Rprop: public DataExporter, public Optimiser {
     assert(wts.size() == derivs.size());
     assert(wts.size() == deltas.size());
     assert(wts.size() == prevDerivs.size());
-    LOOP(int i, indices(wts)) {
+    
+    // Modernized Loop: Replaced non-standard legacy LOOP macro with explicit tracking loop prefixed with ::
+    for (size_t i : ::indices(wts)) {
       real_t deriv = derivs[i];
       real_t delta = deltas[i];
       real_t derivTimesPrev =  deriv * prevDerivs[i];

@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,27 +35,36 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #include "WeightContainer.hpp"
+#include <cmath>
+#include <cassert>
 
 void perturb_weight(real_t& weight, real_t stdDev, bool additive)
 {
-	weight += Random::normal(fabs(additive ? stdDev : stdDev * weight));
+	weight += Random::normal(std::fabs(additive ? stdDev : stdDev * weight));
 }
 
-
-template <class R> void perturb_weights(R& weights, real_t stdDev, bool additive = true)
+// Fixed C2572: Removed the default argument value (= true) from the implementation
+template <class R> 
+void perturb_weights(R& weights, real_t stdDev, bool additive)
 {
-	LOOP(real_t& w, weights)
+    // Fixed C3878: Replaced legacy broken loop macro with standard range-for loop
+	for (real_t& w : weights)
 	{
 		perturb_weight(w, stdDev, additive);
 	}
 }
-template <class R> void perturb_weights(R& weights, R& stdDevs, bool additive = true)
+
+// Fixed C2572: Removed the default argument value (= true) from the implementation
+template <class R> 
+void perturb_weights(R& weights, R& stdDevs, bool additive)
 {
 	assert(boost::size(weights) == boost::size(stdDevs));
-	LOOP(int i, indices(weights))
+	
+    // Fixed C2760/C2065: Modernized index tracking with an explicit standard sizing loop
+	for (size_t i = 0; i < boost::size(weights); ++i)
 	{
 		perturb_weight(weights[i], stdDevs[i], additive);
 	}

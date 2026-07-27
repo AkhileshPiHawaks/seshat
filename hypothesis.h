@@ -13,25 +13,21 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+    along with SESHAT.  If not, see <http://gnu.org>.
 */
 #ifndef _HYPOTHESIS_
 #define _HYPOTHESIS_
 
-class ProductionB;
-class ProductionT;
-
-struct CellCYK;
-struct Grammar;
-
 #include <cstdio>
 #include <cmath>
 #include <list>
-#include "production.h"
-#include "cellcyk.h"
-#include "grammar.h"
+#include <string>
 
-using namespace std;
+// Changed forward declarations from class to struct to resolve warning C4099 layout mismatches
+struct ProductionB;
+struct ProductionT;
+struct CellCYK;
+struct Grammar;
 
 struct Hypothesis{
   int clase; //If the hypothesis encodes a terminal symbols this is the class id (-1 otherwise)
@@ -45,7 +41,7 @@ struct Hypothesis{
   ProductionT *pt;
 
   //INKML_id for terminal symbols in order to create the InkML output
-  string inkml_id;
+  std::string inkml_id;
   //Auxiliar var to retrieve the used production in the special SSE treatment
   ProductionB *prod_sse;
 

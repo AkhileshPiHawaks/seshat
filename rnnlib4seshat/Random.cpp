@@ -13,12 +13,12 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #include "Random.hpp"
 #include <boost/random/linear_congruential.hpp>
 #include <boost/random/uniform_int.hpp>
-#include <boost/random/uniform_real.hpp>
+#include <boost/random/uniform_real_distribution.hpp> // Modern boost distribution header
 #include <boost/random/variate_generator.hpp>
 #include <boost/random/mersenne_twister.hpp>
 #include <boost/random/lagged_fibonacci.hpp>
@@ -26,18 +26,20 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <boost/date_time.hpp>
 #include <boost/date_time/local_time/local_time.hpp>
 
-using namespace std;
-using namespace boost;
-using namespace boost::random;
-using namespace boost::posix_time;
-using namespace boost::gregorian;
+// Explicitly pull in only the necessary date_time types to avoid namespace flooding
+using boost::posix_time::ptime;
+using boost::posix_time::microsec_clock;
+using boost::gregorian::date;
+using boost::gregorian::Jan;
 
-typedef mt19937 BaseGenType;
+// Fixed C2872: Explicitly qualified BaseGenType with boost::random::
+typedef boost::random::mt19937 BaseGenType;
 static BaseGenType generator(42u);
 
 real_t Random::normal()
 {
-	static variate_generator<BaseGenType&, normal_distribution<real_t> > norm(generator, normal_distribution<real_t>());
+    // Fixed C2872: Explicitly qualified boost utilities
+	static boost::random::variate_generator<BaseGenType&, boost::random::normal_distribution<real_t> > norm(generator, boost::random::normal_distribution<real_t>());
 	return norm();
 }
 real_t Random::normal(real_t dev, real_t mean)
@@ -48,7 +50,7 @@ unsigned int Random::set_seed(unsigned int seed)
 {
 	if (seed == 0)
 	{
-		time_period p (ptime(date(1970, Jan, 01)), microsec_clock::local_time());
+		boost::posix_time::time_period p (ptime(date(1970, Jan, 01)), microsec_clock::local_time());
 		seed = (unsigned int)p.length().ticks();
 	}
 	srand(seed);
@@ -61,6 +63,7 @@ real_t Random::uniform(real_t range)
 }
 real_t Random::uniform()
 {
-	static variate_generator<BaseGenType&, uniform_real<real_t> > uni(generator, uniform_real<real_t>());
+    // Fixed C2872 & C4996: Upgraded from uniform_real to modern uniform_real_distribution
+	static boost::random::variate_generator<BaseGenType&, boost::random::uniform_real_distribution<real_t> > uni(generator, boost::random::uniform_real_distribution<real_t>());
 	return uni();
 }

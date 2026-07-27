@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_Layer_h
 #define _INCLUDED_Layer_h
@@ -84,7 +84,9 @@ struct Layer: public DataExporter {
       outputErrors(outputSize), source(src) {
     wc = weight;
     assert(inputSize || outputSize);
-    LOOP(int d, directions) {
+    
+    // Modernized Loop 1: Validating direction states
+    for (int d : directions) {
       assert(d == 1 || d == -1);
     }
   }
@@ -131,7 +133,9 @@ struct Layer: public DataExporter {
     out << " " << num_seq_dims() << "D";
     if (directions.size()) {
       out << " (";
-      LOOP(int d, directions) {
+      
+      // Modernized Loop 2: Formatting direction print layouts
+      for (int d : directions) {
         out << ((d > 0) ? "+" : "-");
       }
       out << ")";

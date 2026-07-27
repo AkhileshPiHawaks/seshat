@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,12 +35,13 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_GatherLayer_h  
 #define _INCLUDED_GatherLayer_h  
 
 #include "Layer.hpp"
+#include <algorithm> // Explicitly added for std::copy
 
 struct GatherLayer: public Layer
 {
@@ -60,30 +61,34 @@ struct GatherLayer: public Layer
 	int get_size(vector<Layer*>& srcs)
 	{
 		int size = 0;
-		for (int i = 0; i < srcs.size(); ++i)
+		for (size_t i = 0; i < srcs.size(); ++i)
 		{
-			size += srcs[i]->output_size();
+			size += static_cast<int>(srcs[i]->output_size());
 		}
 		return size;
 	}
 	void feed_forward(const vector<int>& outCoords)
 	{
 		real_t* actBegin = outputActivations[outCoords].begin();
-		LOOP(Layer* l, sources)
+		
+		// Modernized: Replaced LOOP macro with an explicit standard range-for loop
+		for (Layer* l : sources)
 		{
 			View<real_t> inActs = l->outputActivations[outCoords];
-			copy(inActs.begin(), inActs.end(), actBegin);
+			std::copy(inActs.begin(), inActs.end(), actBegin);
 			actBegin += inActs.size();
 		}
 	}
 	void feed_back(const vector<int>& outCoords)
 	{
 		real_t* errBegin = outputErrors[outCoords].begin();
-		LOOP(Layer* l, sources)
+		
+		// Modernized: Replaced LOOP macro with an explicit standard range-for loop
+		for (Layer* l : sources)
 		{
 			View<real_t> inErrs = l->outputErrors[outCoords];
-			int dist = inErrs.size();
-			copy(errBegin, errBegin + dist, inErrs.begin());
+			size_t dist = inErrs.size();
+			std::copy(errBegin, errBegin + dist, inErrs.begin());
 			errBegin += dist;
 		}
 	}

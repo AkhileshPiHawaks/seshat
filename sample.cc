@@ -17,7 +17,7 @@
 */
 #include <cstdio>
 #include <cstdlib>
-#include <unistd.h>
+#include "compat.h"
 #include <algorithm>
 #include <climits>
 #include <cfloat>

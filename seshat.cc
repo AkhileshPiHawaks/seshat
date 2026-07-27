@@ -17,7 +17,7 @@
 */
 #include <cstdio>
 #include <cstring>
-#include <unistd.h>
+#include "compat.h"
 #include "grammar.h"
 #include "sample.h"
 #include "meparser.h"
@@ -45,7 +45,7 @@ int main(int argc, char *argv[]) {
   input[0] = output[0] = config[0] = 0;
 
   int option;
-  while ((option = getopt (argc, argv, "c:i:o:r:d:")) != -1)
+  /* while ((option = getopt (argc, argv, "c:i:o:r:d:")) != -1)
     switch (option) {  
     case 'c': strcpy(config, optarg); rc=true; break;
     case 'i': strcpy(input,  optarg); ri=true; break;
@@ -59,7 +59,16 @@ int main(int argc, char *argv[]) {
   if( !rc || !ri ) {
     usage(argv[0]);
     return -1;
-  }
+  } */
+for (int i = 1; i < argc; ++i) {
+    std::string arg = argv[i];
+    if (arg == "-c" && i+1 < argc) { strcpy(config, argv[++i]); rc = true; }
+    else if (arg == "-i" && i+1 < argc) { strcpy(input, argv[++i]); ri = true; }
+    else if (arg == "-o" && i+1 < argc) { strcpy(output, argv[++i]); ro = true; }
+    else if (arg == "-r" && i+1 < argc) { strcpy(render, argv[++i]); rr = true; }
+    else if (arg == "-d" && i+1 < argc) { strcpy(dot, argv[++i]); rd = true; }
+    else { usage(argv[0]); return -1; }
+}
 
   //Because some of the feature extraction code uses std::cout/cin
   ios_base::sync_with_stdio(true);

@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_ClassificationLayer_h  
 #define _INCLUDED_ClassificationLayer_h  
@@ -64,7 +64,7 @@ struct ClassificationLayer: public NetworkOutput
 		numErrorsByClass(labels.size()),
 		numTargetsByClass(labels.size())
 	{
-		LOOP(vector<int>& v, confusionMatrix)
+		for(vector<int>& v: confusionMatrix)
 		{
 			v.resize(labels.size());
 		}
@@ -75,14 +75,16 @@ struct ClassificationLayer: public NetworkOutput
 	virtual real_t set_error(int pt, int targetClass) = 0;
 	real_t calculate_errors(const DataSequence& seq)
 	{
-		LOOP(vector<int>& v, confusionMatrix)
+		for(vector<int>& v: confusionMatrix)
 		{
 			fill(v, 0);
 		}
 		outputs.clear();
 		targets.reshape(seq.targetClasses.seq_shape(), 0);
 		real_t crossEntropyError = 0;
-		LOOP(int pt, span(seq.targetClasses.seq_size()))
+		
+		// Modernized: Prefixed with '::' and forced explicitly safe type conversions to int
+		for(int pt: ::span(static_cast<int>(seq.targetClasses.seq_size())))
 		{
 			int outputClass = output_class(pt);
 			outputs += outputClass;
@@ -96,10 +98,12 @@ struct ClassificationLayer: public NetworkOutput
 			}
 		}
 		errorMap.clear();
-		LOOP (int i, indices(confusionMatrix))
+		
+		// Modernized: Altered 'int i' to 'size_t i' to completely resolve warning C4267
+		for (size_t i : ::indices(confusionMatrix))
 		{
 			vector<int>& v = confusionMatrix[i];
-			numTargetsByClass[i] = sum(v);
+			numTargetsByClass[i] = static_cast<int>(sum(v));
 			numErrorsByClass[i] = numTargetsByClass[i] - v[i];
 		}
 		real_t numTargets = sum(numTargetsByClass);
@@ -107,7 +111,9 @@ struct ClassificationLayer: public NetworkOutput
 		{
 			errorMap["crossEntropyError"] = crossEntropyError;
 			errorMap["classificationError"] = sum(numErrorsByClass) / numTargets;
-			LOOP (int i, indices(confusionMatrix))
+			
+			// Modernized: Altered 'int i' to 'size_t i' to match underlying index traits safely
+			for (size_t i : ::indices(confusionMatrix))
 			{
 				if (numTargetsByClass[i])
 				{
@@ -115,7 +121,9 @@ struct ClassificationLayer: public NetworkOutput
 					if(verbose && (confusionMatrix.size() > 2))
 					{
 						vector<int>& v = confusionMatrix[i];
-						LOOP(int j, indices(v))
+						
+						// Modernized: Altered 'int j' to 'size_t j' to match internal sizing types
+						for(size_t j : ::indices(v))
 						{
 							if (j != i && v[j])
 							{

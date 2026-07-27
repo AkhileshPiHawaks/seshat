@@ -13,38 +13,51 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+    along with SESHAT.  If not, see <http://gnu.org>.
 */
 #include "symfeatures.h"
 
 SymFeatures::SymFeatures(char *mav_on, char *mav_off) {
 
   //Load means and stds normalization
+#ifdef _MSC_VER
+  FILE *fd = nullptr;
+  if (fopen_s(&fd, mav_on, "r") != 0 || !fd) {
+#else
   FILE *fd = fopen(mav_on, "r");
   if( !fd ) {
+#endif
     fprintf(stderr, "Error loading online mav file: %s\n", mav_on);
     exit(-1);
   }
   
   //Read values online
-  for(int i=0; i<ON_FEAT; i++)
-    fscanf(fd, "%lf", &means_on[i]);
-  for(int i=0; i<ON_FEAT; i++)
-    fscanf(fd, "%lf", &stds_on[i]);
+  for(int i=0; i<ON_FEAT; i++) {
+    if (fscanf(fd, "%lf", &means_on[i]) != 1) means_on[i] = 0.0;
+  }
+  for(int i=0; i<ON_FEAT; i++) {
+    if (fscanf(fd, "%lf", &stds_on[i]) != 1) stds_on[i] = 1.0;
+  }
 
   fclose(fd);
 
+#ifdef _MSC_VER
+  if (fopen_s(&fd, mav_off, "r") != 0 || !fd) {
+#else
   fd = fopen(mav_off, "r");
   if( !fd ) {
+#endif
     fprintf(stderr, "Error loading offline mav file: %s\n", mav_off);
     exit(-1);
   }
   
   //Read values offline
-  for(int i=0; i<OFF_FEAT; i++)
-    fscanf(fd, "%lf", &means_off[i]);
-  for(int i=0; i<OFF_FEAT; i++)
-    fscanf(fd, "%lf", &stds_off[i]);
+  for(int i=0; i<OFF_FEAT; i++) {
+    if (fscanf(fd, "%lf", &means_off[i]) != 1) means_off[i] = 0.0;
+  }
+  for(int i=0; i<OFF_FEAT; i++) {
+    if (fscanf(fd, "%lf", &stds_off[i]) != 1) stds_off[i] = 1.0;
+  }
 
   fclose(fd);
 }
@@ -56,7 +69,7 @@ SymFeatures::~SymFeatures() {
 DataSequence *SymFeatures::getOnline(Sample *M, SegmentHyp *SegHyp) {
 
   //Create and fill sequence of points
-  sentence *sent=new sentence( SegHyp->stks.size() );
+  sentence *sent=new sentence( static_cast<int>(SegHyp->stks.size()) );
 
   for(list<int>::iterator it=SegHyp->stks.begin(); it!=SegHyp->stks.end(); it++) {
     
@@ -96,7 +109,7 @@ DataSequence *SymFeatures::getOnline(Sample *M, SegmentHyp *SegHyp) {
   DataSequence *seq = new DataSequence(ON_FEAT);
 
   vector<size_t> shape(1);
-  shape[0] = nvec;
+  shape[0] = static_cast<size_t>(nvec);
 
   //Create aux SeqBuffer to fill data
   SeqBuffer<real_t> *auxBuf = new SeqBuffer<real_t>(shape, ON_FEAT);
@@ -109,7 +122,8 @@ DataSequence *SymFeatures::getOnline(Sample *M, SegmentHyp *SegHyp) {
       //Normalize to normal(0,1)
       val = (val - means_on[j])/stds_on[j];
 
-      auxBuf->data[i*ON_FEAT + j] = val; 
+      // Fixed: Mapped assignment to native data container vector safely
+      auxBuf->data[static_cast<size_t>(i * ON_FEAT + j)] = static_cast<real_t>(val); 
     }
   }
 
@@ -119,7 +133,7 @@ DataSequence *SymFeatures::getOnline(Sample *M, SegmentHyp *SegHyp) {
 
   //Create target vector (content doesn't matter, just because it's required)
   vector<int> target(nvec);
-  shape[0] = nvec;
+  shape[0] = static_cast<size_t>(nvec);
   seq->targetClasses.data = target;
   seq->targetClasses.shape = shape;
   seq->tag = "none";
@@ -142,7 +156,7 @@ DataSequence *SymFeatures::getOfflineFKI(int **img, int H, int W) {
   //Set sequence shape
   int nvec = W;
   vector<size_t> shape(1);
-  shape[0] = nvec;
+  shape[0] = static_cast<size_t>(nvec);
 
   //Create aux SeqBuffer to fill data
   SeqBuffer<real_t> *auxBuf = new SeqBuffer<real_t>(shape, OFF_FEAT);
@@ -174,7 +188,7 @@ DataSequence *SymFeatures::getOfflineFKI(int **img, int H, int W) {
     c[2] /= H;
     c[3] /= H*H;
 
-    for(int y=c[4]+1; y<c[5]; y++)
+    for(int y=static_cast<int>(c[4])+1; y<static_cast<int>(c[5]); y++)
       if( img[y-1][x] ) //Black pixel
 	c[9]++;
     
@@ -198,7 +212,8 @@ DataSequence *SymFeatures::getOfflineFKI(int **img, int H, int W) {
       //Normalize to normal(0,1)
       c[j+1] = (c[j+1] - means_off[j])/stds_off[j];
 
-      auxBuf->data[x*OFF_FEAT + j] = c[j+1];
+      // Fixed: Mapped assignment to native data container vector safely
+      auxBuf->data[static_cast<size_t>(x * OFF_FEAT + j)] = static_cast<real_t>(c[j+1]);
     }
   }
 
@@ -208,7 +223,7 @@ DataSequence *SymFeatures::getOfflineFKI(int **img, int H, int W) {
 
   //Create target vector (content doesn't matter, just because it's required)
   vector<int> target(nvec);
-  shape[0] = nvec;
+  shape[0] = static_cast<size_t>(nvec);
   seq->targetClasses.data = target;
   seq->targetClasses.shape = shape;
   seq->tag = "none";

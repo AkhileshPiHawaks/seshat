@@ -42,7 +42,8 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include <boost/timer.hpp>
+///#include <boost/timer.hpp>
+#include <boost/timer/timer.hpp>
 
 #include <map>
 #include <string>
@@ -72,7 +73,7 @@ struct Trainer: public DataExporter {
   Vector<real_t>& wts;
   Vector<real_t>& derivs;
   int epoch;
-  Vector<string>& criteria;
+  std::vector<std::string>& criteria; ///Vector<string>& criteria;
   map<string, real_t>& netErrors;
   const map<string, real_t>& netNormFactors;
   vector<real_t> distortedWeights;
@@ -117,7 +118,7 @@ struct Trainer: public DataExporter {
     DataExporter(name, deh), out(o), net(n), optimiser(0), config(conf),
     wts(wc->weights),
       derivs(wc->derivatives),
-      epoch(0), criteria(net->criteria), netErrors(net->errors),
+      epoch(0), criteria(net->criteria), netErrors(net->errors),///epoch(0), criteria(net->criteria), netErrors(net->errors),
       netNormFactors(net->normFactors), task(config.get<string>("task")),
       dataFraction(config.get<real_t>("dataFraction", 1)),
       seqsPerWeightUpdate(config.get<int>("seqsPerWeightUpdate", 1)),
@@ -198,8 +199,13 @@ struct Trainer: public DataExporter {
     real_t W = wts.size();
     mdlPriorMean = mean(wts);
     mdlPriorVariance = 0;
-    FOR(i, wts.size()) {
+  /*   FOR(i, wts.size()) {
       mdlPriorVariance += mdl_variance(i) + squared(mdl_mean(i) - mdlPriorMean);
+    } */
+	for (size_t i = 0; i < wts.size(); ++i) 
+	{
+        mdlPriorVariance += mdl_variance(static_cast<int>(i)) 
+                       + squared(mdl_mean(static_cast<int>(i)) - mdlPriorMean);
     }
     mdlPriorVariance /= W;
     mdlPriorStdDev = sqrt(mdlPriorVariance);
@@ -208,43 +214,74 @@ struct Trainer: public DataExporter {
   real_t mdl_evaluate() {
     mdl_calculate_prior_params();
     real_t weightNats = 0;
-    FOR(i, wts.size()) {
+/*     FOR(i, wts.size()) {
       weightNats += KL_normal(
           mdl_mean(i), mdl_variance(i), mdlPriorMean, mdlPriorVariance);
+    } */
+	for (size_t i = 0; i < wts.size(); ++i) 
+	{
+      weightNats += KL_normal(
+      mdl_mean(static_cast<int>(i)),
+      mdl_variance(static_cast<int>(i)),
+      mdlPriorMean,
+      mdlPriorVariance);
     }
+
     return weightNats * mdlWeight;
   }
 
   void mdl_differentiate(real_t scaleFactor = 1) {
     mdl_calculate_prior_params();
-    LOOP(int i, indices(derivs)) {
+    /* LOOP(int i, indices(derivs)) {
       real_t stdDev = mdl_std_dev(i);
       real_t mean = mdl_mean(i);
       derivs[i] += (scaleFactor * (mean - mdlPriorMean)) / mdlPriorVariance;
       mdlStdDevDerivs[i] +=
           scaleFactor * ((stdDev/mdlPriorVariance) - (1/stdDev));
-    }
+    } */
+	 for (size_t i = 0; i < derivs.size(); ++i) 
+	 {
+      real_t stdDev = mdl_std_dev(static_cast<int>(i));
+      real_t mean   = mdl_mean(static_cast<int>(i));
+      derivs[i] += (scaleFactor * (mean - mdlPriorMean)) / mdlPriorVariance;
+      mdlStdDevDerivs[i] += scaleFactor * ((stdDev/mdlPriorVariance) - (1/stdDev));
+     }
   }
 
   void mdl_sample_weights(int sampleNum) {
     if (mdlSymmetricSampling && (sampleNum&1)) {
-      LOOP(int i, indices(wts)) {
+/*       LOOP(int i, indices(wts)) {
         distortedWeights[i] = (2*wts[i]) - distortedWeights[i];
+      } */
+	  for (size_t i = 0; i < wts.size(); ++i) 
+	  {
+         distortedWeights[i] = (2 * wts[i]) - distortedWeights[i];
       }
+
       distortedWeights.swap(wts);
     } else {
       distortedWeights = wts;
-      LOOP(int i, indices(distortedWeights)) {
+/*       LOOP(int i, indices(distortedWeights)) {
         perturb_weight(wts[i], mdl_std_dev(i));
+      } */
+	  for (size_t i = 0; i < distortedWeights.size(); ++i) 
+	  {
+          perturb_weight(wts[i], mdl_std_dev(static_cast<int>(i)));
       }
+
     }
   }
 
   real_t mdl_ml_error() {
     real_t error = 0;
-    LOOP(prob_t err, mdlMlErrors) {
+    /* LOOP(prob_t err, mdlMlErrors) {
       error -= err.log();
+    } */
+	for (const prob_t& err : mdlMlErrors) 
+	{
+       error -= err.log();
     }
+
     error /= mdlMlErrors.size();
     mdlSeqErrors /= mdlSamples;
     netErrors[criteria.front()] = error;
@@ -269,9 +306,14 @@ struct Trainer: public DataExporter {
     PRINT(mdlPriorVariance, out);
 
     // store weight costs
-    LOOP(int i, indices(wts)) {
+    /* LOOP(int i, indices(wts)) {
       weightCosts[i] = weight_cost(i);
+    } */
+	for (size_t i = 0; i < wts.size(); ++i) 
+	{
+        weightCosts[i] = weight_cost(static_cast<int>(i));
     }
+
     PRINT(minmax(weightCosts), out);
     PRINT(mean(weightCosts), out);
     PRINT(std_dev(weightCosts), out);
@@ -282,14 +324,24 @@ struct Trainer: public DataExporter {
     if (mdl) {
       mdlSeqErrors.clear();
       mdlMlErrors.clear();
-      FOR(s, mdlSamples) {
+      /* FOR(s, mdlSamples) {
         seq = apply_distortions(seq);
         mdl_sample_weights(s);
         net->calculate_errors(*seq);
         mdlMlErrors += prob_t(-netErrors[criteria.front()], true);
         mdlSeqErrors += netErrors;
         distortedWeights.swap(wts);
+      } */
+	  for (int s = 0; s < mdlSamples; ++s) 
+	  {
+        seq = apply_distortions(seq);
+        mdl_sample_weights(s);
+        net->calculate_errors(*seq);
+        mdlMlErrors.push_back(prob_t(-netErrors[criteria.front()], true));
+        mdlSeqErrors += netErrors;
+        distortedWeights.swap(wts);
       }
+
       error = mdl_ml_error();
     } else {
       seq = apply_distortions(seq);
@@ -308,7 +360,7 @@ struct Trainer: public DataExporter {
         flood(mdlSeqDerivs, derivs.size(), 0);
         mdlOldDerivs = derivs;
       }
-      FOR(s, mdlSamples) {
+/*       FOR(s, mdlSamples) {
         if (verbose) {
           out << "sample " << s << endl;
         }
@@ -335,7 +387,38 @@ struct Trainer: public DataExporter {
           }
         }
         distortedWeights.swap(wts);
-      }
+      } */
+	  for (int s = 0; s < mdlSamples; ++s) 
+	  {
+		  if (verbose) {
+			out << "sample " << s << endl;
+		  }
+		  seq = apply_distortions(seq);
+		  mdl_sample_weights(s);
+		  if ((mdlSamples > 1) || (seqsPerWeightUpdate > 1)) {
+			fill(derivs, 0);
+		  }
+		  net->train(*seq);
+		  mdlSeqErrors += netErrors;
+		  real_t sampleError = netErrors[criteria.front()];
+		  if (verbose) {
+			PRINT(sampleError, out);
+		  }
+		  mdlMlErrors.push_back(prob_t(-sampleError, true)); // or keep += if overloaded
+
+		  for (size_t i = 0; i < wts.size(); ++i) {
+			real_t curvature = squared(derivs[i]);
+			real_t stdDev    = mdl_std_dev(static_cast<int>(i));
+			if ((mdlSamples == 1) && (seqsPerWeightUpdate == 1)) {
+			  mdlStdDevDerivs[i] += (curvature * stdDev);
+			} else {
+			  mdlStdDevDerivs[i] += (curvature * stdDev) / mdlSamples;
+			  mdlSeqDerivs[i]    += derivs[i];
+			}
+		  }
+		  distortedWeights.swap(wts);
+	 }
+
       if (mdlSamples > 1) {
         derivs = mdlOldDerivs;
         range_divide_val(mdlSeqDerivs, mdlSamples);
@@ -351,7 +434,7 @@ struct Trainer: public DataExporter {
   }
 
   void regularise(real_t scaleFactor = 1) {
-    if (mdl) {
+ /*    if (mdl) {
       mdl_differentiate(scaleFactor);
     } else {
       if (l1) {
@@ -368,6 +451,27 @@ struct Trainer: public DataExporter {
         //real_t l2Error = nats_to_bits(0.5 * l2 * inner_product(wts, wts));
         //trainErrors.add_error("l2ErrorBits", l2Error);
       }
+    } */
+	if (mdl) {
+		  mdl_differentiate(scaleFactor);
+		} else {
+		  if (l1) {
+/* 			FOR(i, derivs.size()) {
+			  derivs[i] += scaleFactor * l1 * sign(wts[i]);
+			} */
+			 for (size_t i = 0; i < derivs.size(); ++i) {
+                 derivs[i] += scaleFactor * l1 * sign(wts[i]);
+             }
+			//real_t l1Error = nats_to_bits(l1 * abs_sum(wts));
+			//trainErrors.add_error("l1ErrorBits", l1Error);
+		  }
+		  if (l2) {
+	        for (size_t i = 0; i < derivs.size(); ++i) {
+                 derivs[i] += scaleFactor * 12 * sign(wts[i]);
+             }
+			//real_t l2Error = nats_to_bits(0.5 * l2 * inner_product(wts, wts));
+			//trainErrors.add_error("l2ErrorBits", l2Error);
+		  }
     }
   }
 
@@ -643,9 +747,14 @@ struct Trainer: public DataExporter {
   DataSequence* add_input_noise(const DataSequence* seq) {
     static DataSequence noisySeq;
     noisySeq = *seq;
-    LOOP(real_t& f, noisySeq.inputs.data) {
+/*     LOOP(real_t& f, noisySeq.inputs.data) {
       f += Random::normal(inputNoiseDev);
-    }
+    } */
+	for (real_t& f : noisySeq.inputs.data) 
+	{
+	  f += Random::normal(inputNoiseDev);
+	}
+
     return &noisySeq;
   }
 
@@ -681,9 +790,13 @@ struct Trainer: public DataExporter {
       if (mdlOptimiser) {
         mdlOptimiser->update_weights();
       }
-      LOOP(real_t& d, mdlStdDevs) {
+/*       LOOP(real_t& d, mdlStdDevs) {
         d = abs(d);
-      }
+      } */
+	  for (real_t& d : mdlStdDevs) {
+		  d = std::abs(d);
+	  }
+
     } else {
       optimiser->update_weights();
     }

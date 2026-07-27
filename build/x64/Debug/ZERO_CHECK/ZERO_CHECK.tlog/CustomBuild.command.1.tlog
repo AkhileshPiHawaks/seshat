@@ -1,0 +1,10 @@
+^E:\SMARTSUTE\MRECO\MATHRECO\SESHAT\BUILD\CMAKEFILES\C6BD647254EAE63E6C27D3C63288C027\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SE:/SmartSute/MReco/MathReco/seshat -BE:/SmartSute/MReco/MathReco/seshat/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file E:/SmartSute/MReco/MathReco/seshat/build/seshat.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

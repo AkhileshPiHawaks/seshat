@@ -13,7 +13,7 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+    along with SESHAT.  If not, see <http://gnu.org>.
 
 This file is a modification of the online features original software
 covered by the following copyright and permission notice:
@@ -33,9 +33,11 @@ covered by the following copyright and permission notice:
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+    along with this program.  If not, see <http://gnu.org>.
 */
 #include "featureson.h"
+#include <cfloat> // Explicitly added to resolve undeclared FLT_MIN errors under modern MSVC compiler passes
+#include <cmath>
 
 //frame methods
 int frame::get_fr_dim() {
@@ -94,7 +96,7 @@ vector<PointR> sentenceF::normalizaAspect(vector<Point> & puntos) {
   double ymax=-100000, xmax=-100000, ymin=100000, xmin=100000;
   
   // Calculate x,y max and min
-  for (int i=0; i<puntos.size(); i++) {
+  for (size_t i=0; i<puntos.size(); i++) {
     if (puntos[i].y<ymin) ymin=puntos[i].y;
     if (puntos[i].y>ymax) ymax=puntos[i].y;
     if (puntos[i].x<xmin) xmin=puntos[i].x;
@@ -104,7 +106,7 @@ vector<PointR> sentenceF::normalizaAspect(vector<Point> & puntos) {
   if (ymin < (ymax+.5) && ymin > (ymax-.5)) ymax=ymin+1;
 
   vector<PointR> trazoNorm;
-  for (int i = 0; i < puntos.size(); i++) {
+  for (size_t i = 0; i < puntos.size(); i++) {
     const float TAM=100; 
     
     PointR p(TAM * ((puntos[i].x - xmin)/(ymax - ymin)),TAM * (puntos[i].y - ymin)/(ymax - ymin));
@@ -126,12 +128,12 @@ void sentenceF::calculate_derivatives(vector<PointR> & points, bool norm) {
   sigma=2*sigma;
 
   // First derivative
-  for (int i=0; i<points.size(); i++) {
+  for (size_t i=0; i<points.size(); i++) {
     frames[i].dx=0;
     frames[i].dy=0;
     for (int c=1; c<=tamW; c++) {
       double context_ant_x,context_ant_y,context_post_x,context_post_y;
-      if (i-c<0) {
+      if (static_cast<int>(i)-c<0) {
 	context_ant_x=points[0].x;
 	context_ant_y=points[0].y;
       } else {
@@ -163,12 +165,12 @@ void sentenceF::calculate_derivatives(vector<PointR> & points, bool norm) {
   }
   
   // Second derivative
-  for (int i=0; i<points.size(); i++) {
+  for (size_t i=0; i<points.size(); i++) {
     double context_ant_dx,context_ant_dy,context_post_dx,context_post_dy;
     frames[i].ax=0;
     frames[i].ay=0;
     for (int c=1; c<=tamW; c++) {
-      if (i-c<0){
+      if (static_cast<int>(i)-c<0){
 	context_ant_dx=frames[0].dx;
 	context_ant_dy=frames[0].dy;
       } else {

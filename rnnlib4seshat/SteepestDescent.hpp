@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_SteepestDescent_h
 #define _INCLUDED_SteepestDescent_h
@@ -71,7 +71,9 @@ struct SteepestDescent: public DataExporter, public Optimiser {
   void update_weights() {
     assert(wts.size() == derivs.size());
     assert(wts.size() == deltas.size());
-    LOOP(int i, indices(wts)) {
+    
+    // Modernized Loop: Replaced non-standard legacy LOOP macro with explicit tracking loop prefixed with ::
+    for (size_t i : ::indices(wts)) {
       real_t delta = (momentum * deltas[i]) - (learnRate * derivs[i]);
       deltas[i] = delta;
       wts[i] += delta;

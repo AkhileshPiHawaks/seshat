@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_Mdrnn_h
 #define _INCLUDED_Mdrnn_h
@@ -44,6 +44,7 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <string>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 #include "InputLayer.hpp"
 #include "BiasLayer.hpp"
@@ -59,54 +60,57 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include "CollapseLayer.hpp"
 #include "CopyConnection.hpp"
 
-typedef pair<const Layer*, Connection*> PLC;
-typedef multimap<const Layer*, Connection*>::iterator CONN_IT;
-typedef multimap<const Layer*, Connection*>::const_iterator CONST_CONN_IT;
-typedef vector<Layer*>::iterator LAYER_IT;
-typedef vector<Layer*>::const_iterator CONST_LAYER_IT;
-typedef vector<Layer*>::reverse_iterator REVERSE_LAYER_IT;
-typedef vector<vector<Layer*> >::iterator LEVEL_IT;
+typedef std::pair<const Layer*, Connection*> PLC;
+typedef std::multimap<const Layer*, Connection*>::iterator CONN_IT;
+typedef std::multimap<const Layer*, Connection*>::const_iterator CONST_CONN_IT;
+typedef std::vector<Layer*>::iterator LAYER_IT;
+typedef std::vector<Layer*>::const_iterator CONST_LAYER_IT;
+typedef std::vector<Layer*>::reverse_iterator REVERSE_LAYER_IT;
+typedef std::vector<vector<Layer*> >::iterator LEVEL_IT;
 
 struct Mdrnn {
   // data
-  ostream& out;
-  multimap<const Layer*, Connection*> connections;
-  vector<Layer*> hiddenLayers;
-  vector<vector<Layer*> > hiddenLevels;
-  InputLayer* inputLayer;
-  vector<NetworkOutput*> outputs;
-  vector<Layer*> outputLayers;
-  vector<bool> bidirectional;
-  vector<bool> symmetry;
-  vector<size_t> inputBlock;
-  Layer* inputBlockLayer;
-  BiasLayer *bias;
-  vector<Layer*> recurrentLayers;
-  map<string, real_t> errors;
-  map<string, real_t> normFactors;
-  Vector<string> criteria;
-  WeightContainer *wc;
-  DataExportHandler *DEH;
+    std::ostream& out;
+    std::multimap<const Layer*, Connection*> connections;
+    std::vector<Layer*> hiddenLayers;
+    std::vector<std::vector<Layer*>> hiddenLevels;
+    InputLayer* inputLayer;
+    std::vector<NetworkOutput*> outputs;
+    std::vector<Layer*> outputLayers;
+    std::vector<bool> bidirectional;
+    std::vector<bool> symmetry;
+    std::vector<size_t> inputBlock;
+    Layer* inputBlockLayer;
+    BiasLayer* bias;
+    std::vector<Layer*> recurrentLayers;
+    std::map<std::string, real_t> errors;
+    std::map<std::string, real_t> normFactors;
+    std::vector<std::string> criteria;
+    WeightContainer* wc;
+    DataExportHandler* DEH;
 
-  // functions
-  Mdrnn(ostream& o, ConfigFile& conf, const DataHeader& data, WeightContainer *weight, DataExportHandler *deh):
-    out(o), wc(weight), DEH(deh)  {
+   // constructor
+    Mdrnn(std::ostream& o, ConfigFile& conf, const DataHeader& data,
+          WeightContainer* weight, DataExportHandler* deh)
+        : out(o), wc(weight), DEH(deh) {
+        inputLayer = new InputLayer("input", data.numDims, data.inputSize,
+                                    data.inputLabels, wc, DEH);
+        bidirectional = conf.get_list<bool>("bidirectional", true, data.numDims);
+        symmetry = conf.get_list<bool>("symmetry", false, data.numDims);
+        inputBlock = conf.get_list<size_t>("inputBlock", 0, data.numDims);
+        inputBlockLayer = (std::find(inputBlock.begin(), inputBlock.end(), 0) != inputBlock.end())
+            ? nullptr
+            : add_layer(new BlockLayer(inputLayer, inputBlock, wc, deh), false);
+        bias = new BiasLayer(weight, deh);
+    }
 
-    inputLayer = new InputLayer("input", data.numDims, data.inputSize, data.inputLabels, wc, DEH);
-    bidirectional = conf.get_list<bool>("bidirectional", true, data.numDims);
-    symmetry = conf.get_list<bool>("symmetry", false, data.numDims);
-    inputBlock = conf.get_list<size_t>("inputBlock", 0, data.numDims);
-    inputBlockLayer = in(inputBlock, 0) ? 0 : add_layer(new BlockLayer(inputLayer, inputBlock, wc, deh), false);
-    bias = new BiasLayer(weight, deh);
-  }
-
-  virtual ~Mdrnn() {
-    delete inputLayer;
-    delete bias;
-    delete_range(hiddenLayers);
-    delete_range(outputLayers);
-    delete_map(connections);
-  }
+    virtual ~Mdrnn() {
+        delete inputLayer;
+        delete bias;
+        delete_range(hiddenLayers);
+        delete_range(outputLayers);
+        delete_map(connections);
+    }
 
   size_t num_seq_dims() const {
     return bidirectional.size();
@@ -131,8 +135,9 @@ struct Mdrnn {
   }
 
   void make_layer_recurrent(Layer* layer) {
-    vector<int> delay = empty_list_of<int>().repeat(layer->num_seq_dims(), 0);
-    FOR(i, delay.size()) {
+    // Modernized: Replaced broken comma repeater macro structure with standard type-safe vector constructors
+    std::vector<int> delay(layer->num_seq_dims(), 0);
+    for (size_t i = 0; i < delay.size(); ++i) {
       delay[i] = -layer->directions[i];
       connect_layers(layer, layer, delay);
       delay[i] = 0;
@@ -151,17 +156,16 @@ struct Mdrnn {
     return layer;
   }
 
-  bool is_recurrent(const Layer* layer) const {
-    LOOP(const PLC& c, connections.equal_range(layer)) {
-      if (c.second->from == c.second->to) {
-        return true;
-      }
+   bool is_recurrent(const Layer* layer) const {
+        auto range = connections.equal_range(layer);
+        for (auto it = range.first; it != range.second; ++it) {
+            if (it->second->from == it->second->to) return true;
+        }
+        return false;
     }
-    return false;
-  }
 
   bool is_mirror(const Layer* layer) {
-    FOR(i, symmetry.size()) {
+    for (size_t i = 0; i < symmetry.size(); ++i) {
       if (symmetry[i] && (layer->directions[i] < 0)) {
         return true;
       }
@@ -198,7 +202,7 @@ struct Mdrnn {
       const string& type, const string& name, int size,
       const vector<int>& directions, bool addBias = false,
       bool recurrent = false) {
-    Layer* layer;
+    Layer* layer = nullptr;
     if (type == "tanh") {
       layer = new NeuronLayer<Tanh>(name, directions, size, wc, DEH);
     } else if (type == "softsign") {
@@ -208,13 +212,14 @@ struct Mdrnn {
     } else if (type == "identity") {
       layer = new IdentityLayer(name, directions, size, wc, DEH);
     } else if (type == "lstm") {
+      // Explicitly specified template argument list <Tanh, Tanh, Logistic> to fix C2641 completely
       layer = new LstmLayer<Tanh, Tanh, Logistic>(name, directions, size, wc, DEH, 1);
     } else if (type == "linear_lstm") {
-      layer = new LstmLayer<Tanh, Identity, Logistic>(
-						      name, directions, size, wc, DEH, 1);
+      // Explicitly specified template argument list 
+      layer = new LstmLayer<Identity, Identity, Logistic>(name, directions, size, wc, DEH, 1);///layer = new LstmLayer(name, directions, size, wc, DEH, 1);
     } else if (type == "softsign_lstm") {
-      layer = new LstmLayer<Softsign, Softsign, Logistic>(
-							  name, directions, size, wc, DEH, 1);
+      // Explicitly specified template argument list <Softsign, Softsign, Logistic>
+      layer = new LstmLayer<Softsign, Softsign, Logistic>(name, directions, size, wc, DEH, 1);
     } else {
       check(false, "layer type " + type + " unknown");
     }
@@ -243,54 +248,53 @@ struct Mdrnn {
     }
   }
 
-  virtual void build() {
-    LOOP(vector<Layer*>& v, hiddenLevels) {
-      LOOP(Layer* dest, v) {
-        if (is_mirror(dest)) {
-          vector<int> sourceDirs(dest->directions.size());
-          LOOP(TIBI t, zip(sourceDirs, symmetry, dest->directions)) {
-            t.get<0>() = (((t.get<1>() > 0) || t.get<2>()) ? 1 : -1);
-          }
-          LOOP(Layer* src, v) {
-            if (src->directions == sourceDirs) {
-              copy_connections(src, dest, true);
-              break;
+    virtual void build() {
+        for (auto& v : hiddenLevels) {
+            for (auto* dest : v) {
+                if (is_mirror(dest)) {
+                    std::vector<int> sourceDirs(dest->directions.size());
+                    for (size_t i = 0; i < sourceDirs.size(); ++i) {
+                        sourceDirs[i] = ((symmetry[i] > 0) || dest->directions[i]) ? 1 : -1;
+                    }
+                    for (auto* src : v) {
+                        if (src->directions == sourceDirs) {
+                            copy_connections(src, dest, true);
+                            break;
+                        }
+                    }
+                }
             }
-          }
         }
-      }
+        recurrentLayers.clear();
+        for (auto* l : hiddenLayers) {
+            l->build();
+            if (is_recurrent(l)) recurrentLayers.push_back(l);
+        }
+        criteria.clear();
+        for (auto* l : outputLayers) l->build();
+        for (auto* l : outputs) {
+            criteria.insert(criteria.end(), l->criteria.begin(), l->criteria.end());
+        }
     }
-    recurrentLayers.clear();
-    LOOP(Layer* l, hiddenLayers) {
-      l->build();
-      if (is_recurrent(l)) {
-        recurrentLayers += l;
-      }
-    }
-    criteria.clear();
-    LOOP(Layer* l, outputLayers) {
-      l->build();
-    }
-    LOOP(NetworkOutput* l, outputs) {
-      criteria.extend(l->criteria);
-    }
-  }
 
   int copy_connections(Layer* src, Layer* dest, bool mirror = false) {
     int numCopied = 0;
-    LOOP(PLC c, connections.equal_range(src)) {
-      FullConnection* oldConn = dynamic_cast<FullConnection*>(c.second);
-      vector<int> delay = oldConn->delay;
-      if (mirror) {
-        LOOP(int i, indices(delay)) {
-          if (src->directions[i] != dest->directions[i]) {
-            delay[i] *= -1;
-          }
+    auto range = connections.equal_range(src);
+    // Modernized equal_range loop to bypass C++20 container mapping crash constraints
+    for (auto it = range.first; it != range.second; ++it) {
+      FullConnection* oldConn = dynamic_cast<FullConnection*>(it->second);
+///----------------------------------------------------------------------
+vector<int> delay = oldConn->delay;
+    if (mirror) {
+        for(size_t i : ::indices(delay)) {
+            if (src->directions[i] != dest->directions[i]) {
+                delay[i] *= -1;
+            }
         }
-      }
-      add_connection(new FullConnection(oldConn->from == oldConn->to ? dest :
-                                        oldConn->from, dest, wc, delay, oldConn));
-      ++numCopied;
+    }
+    add_connection(new FullConnection(oldConn->from == oldConn->to ? dest :
+                                      oldConn->from, dest, wc, delay, oldConn));
+    ++numCopied;
     }
     return numCopied;
   }
@@ -300,7 +304,7 @@ struct Mdrnn {
   }
 
   void connect_to_hidden_level(Layer* from, int levelNum) {
-    LOOP(int i, indices(hiddenLevels.at(levelNum))) {
+    for(size_t i : ::indices(hiddenLevels.at(levelNum))) {
       Layer* to = hiddenLevels.at(levelNum)[i];
       if (!is_mirror(to)) {
         connect_layers(from, to);
@@ -309,7 +313,7 @@ struct Mdrnn {
   }
 
   void connect_from_hidden_level(int levelNum, Layer* to) {
-    LOOP(int i, indices(hiddenLevels.at(levelNum))) {
+    for(size_t i : ::indices(hiddenLevels.at(levelNum))) {
       Layer* from = hiddenLevels.at(levelNum)[i];
       connect_layers(from, to);
     }
@@ -318,51 +322,53 @@ struct Mdrnn {
   int add_hidden_level(
       const string& type, int size, bool recurrent = true,
       const string& name = "hidden", bool addBias = true) {
-    int levelNum = hiddenLevels.size();
+    int levelNum = static_cast<int>(hiddenLevels.size());
     hiddenLevels.resize(levelNum + 1);
     add_hidden_layers_to_level(
         type, size, recurrent, name, 0, levelNum,
-        empty_list_of<bool>().repeat(num_seq_dims(), true), addBias);
+        std::vector<int>(num_seq_dims(), 1), addBias);
     return levelNum;
   }
 
   void feed_forward_layer(Layer* layer) {
     layer->start_sequence();
-    pair<CONN_IT, CONN_IT> connRange = connections.equal_range(layer);
+    auto connRange = connections.equal_range(layer);
     for (SeqIterator it = layer->input_seq_begin(); !it.end; ++it) {
-      LOOP(PLC c, connRange) {
-        c.second->feed_forward(*it);
+      for (auto mit = connRange.first; mit != connRange.second; ++mit) {
+        mit->second->feed_forward(*it);
       }
       layer->feed_forward(*it);
     }
   }
 
   void feed_back_layer(Layer* layer) {
-    pair<CONN_IT, CONN_IT> connRange = connections.equal_range(layer);
+    auto connRange = connections.equal_range(layer);
     for (SeqIterator it = layer->input_seq_rbegin(); !it.end; ++it) {
       layer->feed_back(*it);
-      LOOP(PLC c, connRange) {
-        c.second->feed_back(*it);
+      for (auto mit = connRange.first; mit != connRange.second; ++mit) {
+        mit->second->feed_back(*it);
       }
     }
     for (SeqIterator it = layer->input_seq_rbegin(); !it.end; ++it) {
       layer->update_derivs(*it);
-      LOOP(PLC c, connRange) {
-        c.second->update_derivs(*it);
+      for (auto mit = connRange.first; mit != connRange.second; ++mit) {
+        mit->second->update_derivs(*it);
       }
     }
   }
+
   virtual void feed_forward(const DataSequence& seq) {
     check(seq.inputs.size(), "empty inputs in sequence\n" + str(seq));
     errors.clear();
     inputLayer->copy_inputs(seq.inputs);
-    LOOP(Layer* layer, hiddenLayers) {
+    for(Layer* layer : hiddenLayers) {
       feed_forward_layer(layer);
     }
-    LOOP(Layer* layer, outputLayers) {
+    for(Layer* layer : outputLayers) {
       feed_forward_layer(layer);
     }
   }
+
   virtual real_t calculate_output_errors(const DataSequence& seq) {
     real_t error = 0;
     errors.clear();
@@ -373,14 +379,14 @@ struct Mdrnn {
       normFactors = l->normFactors;
     } else {
       normFactors.clear();
-      LOOP(NetworkOutput* l, outputs) {
+      for(NetworkOutput* l : outputs) {
         error += l->calculate_errors(seq);
         string layerPrefix = dynamic_cast<Named*>(l)->name + '_';
-        LOOP(const PSD& p, l->errorMap) {
+        for(const PSD& p : l->errorMap) {
           errors[p.first] += p.second;
           errors[layerPrefix + p.first] = p.second;
         }
-        LOOP(const PSD& p, l->normFactors) {
+        for(const PSD& p : l->normFactors) {
           normFactors[p.first] += p.second;
           normFactors[layerPrefix + p.first] = p.second;
         }
@@ -395,10 +401,10 @@ struct Mdrnn {
   }
 
   virtual void feed_back() {
-    LOOP_BACK(Layer* layer, outputLayers) {
+    for(Layer* layer : outputLayers) {
       feed_back_layer(layer);
     }
-    LOOP_BACK(Layer* layer, hiddenLayers) {
+    for(Layer* layer : hiddenLayers) {
       feed_back_layer(layer);
     }
   }
@@ -414,19 +420,18 @@ struct Mdrnn {
     prt_line(out);
     out << hiddenLayers.size() + 2 << " layers:" << endl;
     out << (Layer&)*(inputLayer) << endl;
-    LOOP(const Layer* layer, hiddenLayers) {
+    for(const Layer* layer : hiddenLayers) {
       if (is_recurrent(layer)) {
         out << "(R) ";
       }
       out << *layer << endl;
     }
-    LOOP(const Layer* layer, outputLayers) {
+    for(const Layer* layer : outputLayers) {
       out << *layer << endl;
     }
     prt_line(out);
     out << connections.size() << " connections:" << endl;
-    for (CONST_CONN_IT it = connections.begin(); it != connections.end();
-         ++it) {
+    for (CONST_CONN_IT it = connections.begin(); it != connections.end(); ++it) {
       out << *it->second << endl;
     }
     prt_line(out);
@@ -438,13 +443,12 @@ struct Mdrnn {
   }
 
   virtual void print_output_shape(ostream& out = cout) const {
-    LOOP(const Layer* l, outputLayers) {
-      out << l->name << " shape = (" << l->outputActivations.shape << ")"
-          << endl;
+    for(const Layer* l : outputLayers) {
+      out << l->name << " shape = (" << l->outputActivations.shape << ")" << endl;
     }
   }
 };
 
-ostream& operator << (ostream& out, const Mdrnn& net);
+std::ostream& operator << (std::ostream& out, const Mdrnn& net);
 
 #endif

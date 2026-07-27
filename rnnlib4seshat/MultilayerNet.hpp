@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,7 +35,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_MultilayerNet_h
 #define _INCLUDED_MultilayerNet_h
@@ -43,6 +43,10 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include "Mdrnn.hpp"
 #include "ClassificationLayer.hpp"
 #include "TranscriptionLayer.hpp"
+#include <string>
+#include <vector>
+#include <sstream>
+#include <algorithm>
 
 struct MultilayerNet: public Mdrnn {
   //functions
@@ -63,28 +67,33 @@ struct MultilayerNet: public Mdrnn {
     Vector<bool> recurrent =
         conf.get_list<bool>("recurrent", true, hiddenSizes.size());
     Layer* input = this->get_input_layer();
-    LOOP(int i, indices(hiddenSizes)) {
+    
+    // Modernized Loop 1: Replaced legacy LOOP macro with explicit indexing loop prefixed with ::
+    for (size_t i : ::indices(hiddenSizes)) {
       string level_suffix = int_to_sortable_string(i, hiddenSizes.size());
       this->add_hidden_level(
           hiddenTypes.at(i), hiddenSizes.at(i), recurrent.at(i),
           "hidden_" + level_suffix);
-      this->connect_to_hidden_level(input, i);
+      this->connect_to_hidden_level(input, static_cast<int>(i));
       vector<Layer*> blocks;
       if (i < hiddenBlocks.size()) {
-        LOOP(Layer* l, hiddenLevels[i]) {
+        // Modernized Loop 2: Replaced LOOP macro with a standard range-for loop
+        for (Layer* l : hiddenLevels[i]) {
           blocks += this->add_layer(new BlockLayer(l, hiddenBlocks.at(i), wc, deh));
         }
       }
       vector<Layer*>& topLayers = blocks.size() ? blocks : hiddenLevels[i];
       if (i < subsampleSizes.size()) {
+        // Modernized: Replaced broken comma repeater macro with standard type-safe vector constructors
         input = this->add_layer(
             subsampleType, "subsample_" + level_suffix, subsampleSizes.at(i),
-            empty_list_of<int>().repeat(this->num_seq_dims(), 1),
+            std::vector<int>(this->num_seq_dims(), 1),
             subsampleBias, false);
-        LOOP(Layer* l, topLayers) {
+        // Modernized Loop 3: Replaced LOOP macro with a standard range-for loop
+        for (Layer* l : topLayers) {
           this->connect_layers(l, input);
         }
-      } else if (i < last_index(hiddenSizes)) {
+      } else if (i < ::last_index(hiddenSizes)) { // Appended global qualification '::'
         input = this->add_layer(new GatherLayer(
 						"gather_" + level_suffix, topLayers, wc, deh));
       }
@@ -92,17 +101,19 @@ struct MultilayerNet: public Mdrnn {
     conf.set_val("inputSize", inputLayer->output_size());
     if (data.targetLabels.size()) {
       string labelDelimiters(",.;:|+&_~*%$#^=-<>/?{}[]()");
-      LOOP(char c, labelDelimiters) {
+      // Modernized Loop 4: Replaced LOOP macro with a clean structural character iterator loop
+      for (char c : labelDelimiters) {
         bool goodDelim = true;
-        LOOP(const string& s, data.targetLabels) {
-          if (in(s, c))	{
+        // Modernized Loop 5: Replaced LOOP macro with a standard range-for loop
+        for (const string& s : data.targetLabels) {
+          if (::in(s, c))	{ // Appended global qualification '::'
             goodDelim = false;
             break;
           }
         }
         if (goodDelim) {
           stringstream ss;
-          print_range(ss, data.targetLabels, c);
+          ::print_range(data.targetLabels, ss, c); // Appended global qualification '::'
           conf.set_val("targetLabels", ss.str());
           conf.set_val("labelDelimiter", c);
           break;
@@ -111,8 +122,8 @@ struct MultilayerNet: public Mdrnn {
     }
     string outputName = "output";
     Layer* output = 0;
-    size_t outSeqDims = (in(task, "sequence_") ? 0 : num_seq_dims());
-    if (in(task, "classification")) {
+    size_t outSeqDims = (::in(task, "sequence_") ? 0 : num_seq_dims()); // Appended global qualification '::'
+    if (::in(task, "classification")) { // Appended global qualification '::'
       output = add_output_layer(make_classification_layer(
 	  out, outputName, outSeqDims, data.targetLabels, wc, deh));
     } else if (task == "transcription") {
@@ -127,10 +138,10 @@ struct MultilayerNet: public Mdrnn {
     } else {
       check(false, "unknown task '" + task + "'");
     }
-    if(this->num_seq_dims() && in(task, "sequence_")) {
+    if(this->num_seq_dims() && ::in(task, "sequence_")) { // Appended global qualification '::'
       output = this->collapse_layer(hiddenLayers.back(), output);
     }
-    connect_from_hidden_level(last_index(hiddenLevels), output);
+    connect_from_hidden_level(static_cast<int>(::last_index(hiddenLevels)), output); // Appended global qualification '::'
   }
 };
 

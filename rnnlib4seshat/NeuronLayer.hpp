@@ -13,7 +13,7 @@ This file is part of SESHAT.
   GNU General Public License for more details.
 
   You should have received a copy of the GNU General Public License
-  along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+  along with SESHAT.  If not, see <http://gnu.org>.
 
 
 This file is a modification of the RNNLIB original software covered by
@@ -35,12 +35,14 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_NeuronLayer_h  
 #define _INCLUDED_NeuronLayer_h  
 
 #include "Layer.hpp"
+#include <algorithm>
+#include <tuple>
 
 template <class F> struct NeuronLayer: public FlatLayer
 {
@@ -64,13 +66,21 @@ template <class F> struct NeuronLayer: public FlatLayer
 	}
 	void feed_forward(const vector<int>& coords)
 	{
-		transform(this->inputActivations[coords], this->outputActivations[coords], F::fn);
+        // Enforced explicit std:: qualification to prevent global algorithm ambiguities
+		std::transform(this->inputActivations[coords].begin(), this->inputActivations[coords].end(), this->outputActivations[coords].begin(), F::fn);
 	}
 	void feed_back(const vector<int>& coords)
 	{
-		LOOP(TDDD t, zip(this->inputErrors[coords], this->outputActivations[coords], this->outputErrors[coords]))
+        // Modernized legacy LOOP macro and fixed member tuple syntax to standard std::get
+/*         for (auto&& t : zip(this->inputErrors[coords], this->outputActivations[coords], this->outputErrors[coords]))
 		{
-			t.get<0>() = F::deriv(t.get<1>()) * t.get<2>();
+			std::get<0>(t) = F::deriv(std::get<1>(t)) * std::get<2>(t);
+		} */
+		        auto zip_range = zip(this->inputErrors[coords], this->outputActivations[coords], this->outputErrors[coords]);
+        for (auto it = zip_range.first; it != zip_range.second; ++it)
+		{
+			auto&& t = *it;
+			boost::get<0>(t) = F::deriv(boost::get<1>(t)) * boost::get<2>(t);
 		}
 	}
 };

@@ -13,7 +13,7 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with SESHAT.  If not, see <http://www.gnu.org/licenses/>.
+    along with SESHAT.  If not, see <http://gnu.org>.
 
 This file is a modification of the online features original software
 covered by the following copyright and permission notice:
@@ -33,22 +33,13 @@ covered by the following copyright and permission notice:
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+    along with this program.  If not, see <http://gnu.org>.
 */
 #include "online.h"
+#include <climits>   // Explicitly added to resolve undeclared INT_MAX and INT_MIN under modern MSVC compiler passes
+#include <algorithm> // Explicitly added to leverage standard cross-platform bounds operations safely
 
-
-// Aux functions
-
-inline int MAX(int a, int b) {
-  if (a>=b) return a;
-  else return b;		    
-}
-
-inline int MIN(int a, int b) {
-  if (a<=b) return a;
-  else return b;		    
-}
+// Removed obsolete custom inline MAX and MIN functions to completely prevent platform macro clashes
 
 //
 // "stroke" methods
@@ -58,14 +49,14 @@ stroke::stroke(int n_p, bool pen_d, bool is_ht): n_points(n_p), pen_down(pen_d),
 
 
 int stroke::F_XMIN() {
-  int xmin=INT_MAX;
+  int xmin = INT_MAX;
   for (int p=0; p<n_points; p++)
     if (xmin>points[p].x) xmin=points[p].x;
   return xmin;
 }
 
 int stroke::F_XMAX() {
-  int xmax=INT_MIN;
+  int xmax = INT_MIN;
   for (int p=0; p<n_points; p++)
     if (xmax<points[p].x) xmax=points[p].x;
   return xmax;
@@ -99,7 +90,7 @@ sentence * sentence::anula_rep_points() {
       stroke_norep.points.push_back(point);
     }
     stroke_norep.pen_down=strokes[s].pen_down;
-    stroke_norep.n_points=stroke_norep.points.size();
+    stroke_norep.n_points=static_cast<int>(stroke_norep.points.size());
     (*sent_norep).strokes.push_back(stroke_norep);
   }
   return sent_norep;
@@ -130,7 +121,7 @@ sentence * sentence::suaviza_traza(int cont_size) {
       strokeNorm.points.push_back(point);
     }
     strokeNorm.pen_down=strokes[i].pen_down;
-    strokeNorm.n_points=strokeNorm.points.size();
+    strokeNorm.n_points=static_cast<int>(strokeNorm.points.size());
     (*sentNorm).strokes.push_back(strokeNorm);
   }
   return sentNorm;

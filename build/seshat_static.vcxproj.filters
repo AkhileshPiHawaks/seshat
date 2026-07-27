@@ -1,0 +1,98 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\symfeatures.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\featureson.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\online.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\sample.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\stroke.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\seshat.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\meparser.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\gparser.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\grammar.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\production.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\symrec.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\duration.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\segmentation.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\sparel.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\gmm.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\tablecyk.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\cellcyk.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\hypothesis.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\logspace.cc">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\Random.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\DataExporter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\WeightContainer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\ClassificationLayer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\Layer.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\Mdrnn.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\rnnlib4seshat\Optimiser.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\SmartSute\MReco\MathReco\seshat\getopt.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="E:\SmartSute\MReco\MathReco\seshat\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Natvis Include="E:\dev\vcpkg\installed\x64-windows\share\boost-1.91.0\assert\boost_assert.natvis" />
+    <Natvis Include="E:\dev\vcpkg\installed\x64-windows\share\boost-1.91.0\unordered\boost_unordered.natvis" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{F094DA7E-952F-3761-A802-4EF72C3CCBA2}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

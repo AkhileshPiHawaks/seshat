@@ -13,7 +13,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_StringAlignment_h  
 #define _INCLUDED_StringAlignment_h 
@@ -21,16 +21,15 @@ along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
 #include <vector>
 #include <map>
 #include <iostream>
+#include <algorithm>
 #include "Helpers.hpp"
-
-using namespace std;
 
 template<class R1, class R2> struct StringAlignment
 {
 	//data
-	map<typename boost::range_value<R1>::type, map<typename boost::range_value<R1>::type, int> > subsMap;
-	map<typename boost::range_value<R1>::type, int> delsMap;
-	map<typename boost::range_value<R1>::type, int> insMap;
+	std::map<typename boost::range_value<R1>::type, std::map<typename boost::range_value<R1>::type, int> > subsMap;
+	std::map<typename boost::range_value<R1>::type, int> delsMap;
+	std::map<typename boost::range_value<R1>::type, int> insMap;
 	Vector<Vector<int> > matrix;
 	int substitutions;
 	int deletions;
@@ -48,57 +47,56 @@ template<class R1, class R2> struct StringAlignment
 		subPenalty(sp),
 		delPenalty(dp),
 		insPenalty(ip),
-		n(reference_sequence.size()),
-		m(test_sequence.size())
+		n(boost::size(reference_sequence)),
+		m(boost::size(test_sequence))
 	{
 		if (n == 0)
 		{
 			substitutions = 0;
 			deletions = 0;
-			insertions = m;
-			distance = m;
+			insertions = static_cast<int>(m);
+			distance = static_cast<int>(m);
 		}
 		else if (m == 0)
 		{
 			substitutions = 0;
-			deletions = n;
+			deletions = static_cast<int>(n);
 			insertions = 0;
-			distance = n;
+			distance = static_cast<int>(n);
 		}
 		else
 		{
 			//initialise the matrix
 			matrix.resize(n+1);
-			LOOP(Vector<int>& v, matrix)
+			for (size_t i = 0; i <= n; ++i)
 			{
-				v.resize(m+1);
-				fill(v, 0);
-			}
-			LOOP (int i, span(n+1)) 
-			{
-				matrix[i][0]=i;
-			}
-			LOOP (int j, span(m+1)) 
-			{
-				matrix[0][j]=j;
+				matrix[i].resize(m+1);
+				std::fill(matrix[i].begin(), matrix[i].end(), 0);
 			}
 			
-			//calculate the insertions, substitutions and deletions
-			LOOP (int i, span(1, n + 1))
+			// Replaced LOOP and custom span wrappers with basic, standard index assignment iterations
+			for (int i = 0; i <= static_cast<int>(n); ++i) 
+			{
+				matrix[i][0] = i;
+			}
+			for (int j = 0; j <= static_cast<int>(m); ++j) 
+			{
+				matrix[0][j] = j;
+			}
+			
+			//calculate the insertions, substitutions and deletions using classic nested for-loops
+			for (int i = 1; i <= static_cast<int>(n); ++i)
 			{	
 				const typename boost::range_value<R1>::type& s_i = reference_sequence[i-1];
-				LOOP (int j, span(1, m + 1))
+				for (int j = 1; j <= static_cast<int>(m); ++j)
 				{
 					const typename boost::range_value<R2>::type& t_j = test_sequence[j-1];
 					int cost = ((s_i == t_j) ? 0 : 1);
 					const int above = matrix[i-1][j];
 					const int left = matrix[i][j-1];
 					const int diag = matrix[i-1][j-1];
-					const int cell = min(above + 1,			// deletion
-										 min(left + 1,			// insertion
-											 diag + cost));		// substitution
 					
-					matrix[i][j]=cell;
+					matrix[i][j] = std::min({above + 1, left + 1, diag + cost});
 				}
 			}
 			
@@ -123,7 +121,7 @@ template<class R1, class R2> struct StringAlignment
 					{
 						if (trackErrors)
 						{
-							++subsMap[reference_sequence[i]][test_sequence[j]];
+							++subsMap[reference_sequence[i-1]][test_sequence[j-1]];
 						}
 						++substitutions;
 						--i;
@@ -133,7 +131,7 @@ template<class R1, class R2> struct StringAlignment
 					{
 						if (trackErrors)
 						{
-							++delsMap[reference_sequence[i]];
+							++delsMap[reference_sequence[i-1]];
 						}
 						++deletions;
 						--i;
@@ -142,7 +140,7 @@ template<class R1, class R2> struct StringAlignment
 					{
 						if (trackErrors)
 						{
-							++insMap[test_sequence[j]];
+							++insMap[test_sequence[j-1]];
 						}
 						++insertions;
 						--j;
@@ -152,7 +150,7 @@ template<class R1, class R2> struct StringAlignment
 				{
 					if (trackErrors)
 					{
-						++delsMap[reference_sequence[i]];
+						++delsMap[reference_sequence[i-1]];
 					}
 					++deletions;
 					--i;
@@ -161,7 +159,7 @@ template<class R1, class R2> struct StringAlignment
 				{
 					if (trackErrors)
 					{
-						++insMap[test_sequence[j]];
+						++insMap[test_sequence[j-1]];
 					}
 					++insertions;
 					--j;

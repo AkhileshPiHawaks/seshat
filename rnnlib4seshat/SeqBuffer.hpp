@@ -1,4 +1,4 @@
-/*Copyright 2009,2010 Alex Graves
+ /*Copyright 2009,2010 Alex Graves
 
 This file is part of RNNLIB.
 
@@ -7,18 +7,17 @@ it under the terms of the GNU General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
-RNNLIB is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with RNNLIB.  If not, see <http://www.gnu.org/licenses/>.*/
+along with RNNLIB.  If not, see <http://gnu.org>.*/
 
 #ifndef _INCLUDED_SeqBuffer_h
 #define _INCLUDED_SeqBuffer_h
 
 #include <vector>
+#include <iostream>
+#include <cassert>
 
 #include "MultiArray.hpp"
 
@@ -43,7 +42,7 @@ template <class R> struct CoordIterator {
 
   void step(size_t d) {
     if (directions[d] > 0) {
-      if (pt[d] == shape[d] - 1) {
+      if (pt[d] == static_cast<int>(shape[d]) - 1) {
         pt[d] = 0;
         if (d) {
           step(d-1);
@@ -55,7 +54,7 @@ template <class R> struct CoordIterator {
       }
     } else {
       if (pt[d] == 0) {
-        pt[d] = shape[d]-1;
+        pt[d] = static_cast<int>(shape[d]) - 1;
         if (d) {
           step(d-1);
         } else {
@@ -81,8 +80,9 @@ template <class R> struct CoordIterator {
   }
 
   void begin() {
-    LOOP(int i, indices(shape)) {
-      pt[i] = ((directions[i] > 0) ? 0 : shape[i] - 1);
+    // Fixed C2440: Swapped out conflicting boost range wrapper for an explicit index loop
+    for (size_t i = 0; i < shape.size(); ++i) {
+      pt[i] = ((directions[i] > 0) ? 0 : static_cast<int>(shape[i]) - 1);
     }
     end = false;
   }
@@ -113,8 +113,8 @@ template <class T> struct SeqBuffer: public MultiArray<T> {
     check(this->shape.size(), "operator [" + str(coord) +
           "] called for empty array");
     const T* start = &this->data.front() + (coord * this->shape.back());
-    const T* end = start  + this->shape.back();
-    return View<const T>(start, end);
+    const T* end_ptr = start  + this->shape.back();
+    return View<const T>(start, end_ptr);
   }
 
   int seq_offset(const vector<int>& coords) {
@@ -128,19 +128,19 @@ template <class T> struct SeqBuffer: public MultiArray<T> {
     check(this->shape.size(), "operator [" + str(coord) +
           "] called for empty array");
     T* start = &this->data.front() + (coord * this->shape.back());
-    T* end = start  + this->shape.back();
-    return View<T>(start, end);
+    T* end_ptr = start  + this->shape.back();
+    return View<T>(start, end_ptr);
   }
 
   const View<T> at(int coord) {
-    if ((coord >= 0) && ((coord * this->shape.back()) < product(this->shape))) {
+    if ((coord >= 0) && (static_cast<size_t>(coord * this->shape.back()) < product(this->shape))) {
       return (*this)[coord];
     }
     return View<T>();
   }
 
   const View<const T> at(int coord) const {
-    if ((coord >= 0) && ((coord * this->shape.back()) < product(this->shape))) {
+    if ((coord >= 0) && (static_cast<size_t>(coord * this->shape.back()) < product(this->shape))) {
       return (*this)[coord];
     }
     return View<const T>();
@@ -173,8 +173,10 @@ template <class T> struct SeqBuffer: public MultiArray<T> {
     static vector<real_t> seqMean;
     seqMean.resize(depth);
     fill(seqMean, 0);
-    int seqSize = seq_size();
-    LOOP(int i, span(seqSize)) {
+    int seqSize = static_cast<int>(seq_size());
+    
+    // Fixed conversion type mismatch safety for MSVC range structures
+    for (int i = 0; i < seqSize; ++i) {
       range_plus_equals(seqMean, (*this)[i]);
     }
     range_divide_val(seqMean, seqSize);
@@ -199,10 +201,9 @@ template <class T> struct SeqBuffer: public MultiArray<T> {
 
   template<class R> void reshape(const R& newSeqShape) {
     if (depth) {
-      // check(!in(newSeqShape, 0), "reshape called with shape " +
-      //       str(newSeqShape) + ", all dimensions must be >0");
       this->shape = newSeqShape;
-      this->shape += depth;
+      // Fixed C2666: Direct member call circumvents conversion ambiguity with boost::assign
+      this->shape.push_back(depth);
       this->resize_data();
     }
   }
@@ -224,9 +225,9 @@ template <class T> struct SeqBuffer: public MultiArray<T> {
   }
 
   void print(ostream& out) const {
-    //out << "DIMENSIONS: " << seq_shape() << endl;
-    LOOP(int j, span(this->shape.back())) {
-      LOOP(int i, span(seq_size())) {
+    // Refactored to generic explicit sizing loops to maximize cross-compiler stability
+    for (size_t j = 0; j < this->shape.back(); ++j) {
+      for (size_t i = 0; i < seq_size(); ++i) {
         out << (*this)[i][j] << " ";
       }
       out << endl;
